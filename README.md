@@ -24,9 +24,22 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # Produktion-Build nach dist/
 npm run preview  # Build lokal ausliefern
+npm run test:ui  # Selbsttest: Logik (assistant.ts) + UI (App.tsx in jsdom)
 ```
 
 Voraussetzung: Node.js 18+ (getestet mit Node 22).
+
+## Tests
+
+`npm run test:ui` bündelt `src/assistant.ts` und `src/App.tsx` mit esbuild und
+prüft beides ohne Browser und ohne Netzwerk (81 Prüfungen, `fetch` wird im Test
+hart blockiert):
+
+- **Logik:** Power-Index-Zeitreihe (10 Spieltage, Wertebereich), Statusbericht,
+  Quellenliste sowie alle Fragepfade des Assistenten (7m-Quote, Form, Tabelle,
+  Torschützinnen, Training, Disziplin, Fallback inkl. Zahlenformat `51,0`).
+- **UI (jsdom):** alle sechs Tabs, Suche, Sortierung, Spielplan-Filter,
+  Status-Button, Assistenten-Chat und Dark Mode.
 
 ## Deployment
 

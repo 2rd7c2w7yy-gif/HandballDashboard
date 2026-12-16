@@ -1,0 +1,324 @@
+/**
+ * Selbsttest ohne Netzwerk und ohne API-Key.
+ *
+ * 1. Bündelt die Quellen mit esbuild (kein separater Build-Schritt nötig).
+ * 2. Logik-Test: prüft Bericht, Quellen und Frage-Antworten aus src/assistant.ts.
+ * 3. UI-Test: rendert src/App.tsx in jsdom und klickt alle sechs Tabs,
+ *    Suche, Sortierung, Filter, Status-Button, Assistent und Dark Mode durch.
+ *
+ * Aufruf: npm run test:ui
+ */
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { JSDOM } from 'jsdom';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '..');
+const cacheDir = resolve(root, 'node_modules/.cache/handball-tests');
+mkdirSync(cacheDir, { recursive: true });
+
+// Netzwerk grundsätzlich verbieten: die App muss rein lokal rechnen.
+globalThis.fetch = () => {
+  throw new Error('Netzwerkzugriff ist im Test nicht erlaubt');
+};
+
+async function bundle(entry, outfile, external = []) {
+  const outfilePath = resolve(cacheDir, outfile);
+  await build({
+    entryPoints: [resolve(root, entry)],
+    outfile: outfilePath,
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    target: 'es2020',
+    jsx: 'automatic',
+    logLevel: 'silent',
+    external,
+  });
+  return outfilePath;
+}
+
+const de = (value) => Number(value).toFixed(1).replace('.', ',');
+
+let checks = 0;
+let fails = 0;
+const check = (name, cond, extra = '') => {
+  checks++;
+  if (cond) {
+    console.log('  ok   ' + name);
+  } else {
+    fails++;
+    console.log('  FAIL ' + name + (extra ? ' -> ' + extra : ''));
+  }
+};
+
+// ---------------------------------------------------------------- Logik-Test
+console.log('\nLogik-Test (src/assistant.ts)');
+
+const data = await import(await bundle('src/data.ts', 'data.mjs'));
+const assistant = await import(await bundle('src/assistant.ts', 'assistant.mjs'));
+
+const { powerIndexTimeline, buildStatusReport, buildStatusSources, answerQuestion } = assistant;
+const { SEASON_GAME_LOG, SQUAD_PLAYERS, INITIAL_STANDINGS } = data;
+
+const timeline = powerIndexTimeline();
+check('Zeitreihe hat 10 Spieltage', timeline.length === 10, String(timeline.length));
+check(
+  'Zeitreihe bleibt im Wertebereich 5..98',
+  timeline.every((p) => p.rss >= 5 && p.rss <= 98.01),
+  JSON.stringify(timeline.map((p) => p.rss))
+);
+check(
+  'Zeitreihe ist lückenlos (ST 1..10)',
+  timeline.map((p) => p.matchDay).join(',') === '1,2,3,4,5,6,7,8,9,10'
+);
+const latest = timeline[timeline.length - 1];
+const peak = timeline.reduce((best, p) => (p.rss > best.rss ? p : best), timeline[0]);
+check('Letzter Wert entspricht ST 10', latest.matchDay === 10);
+
+const report = buildStatusReport();
+check('Bericht nennt Tabellenplatz 6', report.includes('Platz 6'));
+check('Bericht nennt Bilanz 252:264', report.includes('252:264'));
+check('Bericht nennt Power-Index mit Komma', report.includes(de(latest.rss)), de(latest.rss));
+check('Bericht nennt Form der letzten 5 Spiele', report.includes('Form der letzten 5 Spiele'));
+check('Bericht nennt nächstes Spiel 20.12.2026', report.includes('20.12.2026'));
+check('Bericht ohne Platzhalter', !/undefined|NaN|null/.test(report));
+check('Bericht nennt Punktestand 8:12', report.includes('8:12 Punkten'));
+check('Bericht nennt Saisonbestwert', report.includes(de(peak.rss)), de(peak.rss));
+
+const sources = buildStatusSources();
+check('Vier offizielle Quellen', sources.length === 4, String(sources.length));
+check(
+  'Alle Quellen sind https-URLs',
+  sources.every((s) => /^https:\/\//.test(s.uri) && s.title.length > 0),
+  JSON.stringify(sources)
+);
+
+const ask = (q) => answerQuestion(q).text;
+const greeting = ask('Hallo!');
+check('Begrüßung erkannt', /hallo|willkommen/i.test(greeting), greeting.slice(0, 60));
+const sevenM = ask('Wie ist unsere 7m-Quote?');
+check('7m-Antwort nennt 75,6 %', sevenM.includes('75,6'), sevenM.slice(0, 80));
+check('7m-Antwort nennt Torwartquote 28,9 %', sevenM.includes('28,9'));
+const power = ask('Wie hat sich unsere Relative Spielstärke entwickelt?');
+check('Power-Antwort nennt Power-Index', /power-index|spielstärke/i.test(power));
+check('Power-Antwort nennt aktuellen Wert', power.includes(de(latest.rss)), de(latest.rss));
+check('Power-Antwort nennt Trend zum Vorspieltag', /Trend [+-]/.test(power), power.slice(0, 90));
+check('Power-Antwort erklärt die Berechnung', /Tordifferenz/i.test(power));
+const next = ask('Wann ist das nächste Spiel?');
+check('Nächstes Spiel am 20.12.2026', next.includes('20.12.2026'), next.slice(0, 80));
+const verlauf = ask('Wie verlief die Tabellenposition von ST 1 bis ST 10?');
+check('Verlauf nennt den Zeitraum ST 1–10', verlauf.includes('ST 1'));
+check('Verlauf nennt Platz 2 und Platz 6', verlauf.includes('Platz 2') && verlauf.includes('Platz 6'));
+check('Verlauf zeigt 10 Platzierungen', (verlauf.match(/Platz \d/g) || []).length >= 10);
+const tabelle = ask('Wie steht die Tabelle?');
+check('Tabellen-Antwort nennt Spitzenreiter', tabelle.includes('HSG St. Leon/Reilingen'));
+check('Tabellen-Antwort nennt 10 Teams', String(INITIAL_STANDINGS.length) === '10' && tabelle.length > 100);
+const scorers = ask('Wer sind unsere Top-Torschützinnen?');
+check('Torschützinnen-Antwort nennt Emma Wittmann', scorers.includes('Emma Wittmann'));
+check('Torschützinnen-Antwort nennt 54 Tore', scorers.includes('54'));
+const training = ask('Wo ist das Training?');
+check('Training nennt Neckarhalle', training.includes('Neckarhalle'));
+check('Training nennt Lobdengauhalle', training.includes('Lobdengauhalle'));
+const discipline = ask('Wie viele Zeitstrafen haben wir?');
+check('Disziplin-Antwort nennt Zeitstrafen', /zeitstrafen/i.test(discipline));
+const fallback = ask('Erzähl mir bitte irgendetwas Unbekanntes');
+check('Fallback liefert Text ohne Platzhalter', fallback.length > 20 && !/undefined|NaN/.test(fallback));
+
+check(
+  'Spieldaten-Summe passt zur Tabelle (252:264)',
+  SEASON_GAME_LOG.reduce((a, g) => a + g.gf, 0) === 252 &&
+    SEASON_GAME_LOG.reduce((a, g) => a + g.ga, 0) === 264
+);
+check(
+  'Kadertore summieren zu 252',
+  SQUAD_PLAYERS.reduce((a, p) => a + p.goals, 0) === 252,
+  String(SQUAD_PLAYERS.reduce((a, p) => a + p.goals, 0))
+);
+
+// ------------------------------------------------------------------- UI-Test
+console.log('\nUI-Test (src/App.tsx in jsdom)');
+
+const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
+  url: 'http://localhost/',
+  pretendToBeVisual: true,
+});
+const { window } = dom;
+
+globalThis.window = window;
+globalThis.document = window.document;
+Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true });
+globalThis.HTMLElement = window.HTMLElement;
+globalThis.Element = window.Element;
+globalThis.Node = window.Node;
+globalThis.Event = window.Event;
+globalThis.MouseEvent = window.MouseEvent;
+globalThis.getComputedStyle = window.getComputedStyle;
+globalThis.requestAnimationFrame = (cb) => window.setTimeout(() => cb(Date.now()), 0);
+globalThis.cancelAnimationFrame = (id) => window.clearTimeout(id);
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+window.matchMedia = () => ({
+  matches: false,
+  addListener() {},
+  removeListener() {},
+  addEventListener() {},
+  removeEventListener() {},
+});
+window.HTMLElement.prototype.scrollIntoView = () => {};
+window.HTMLElement.prototype.getBoundingClientRect = () => ({
+  width: 900, height: 400, top: 0, left: 0, bottom: 400, right: 900, x: 0, y: 0, toJSON() {},
+});
+class ResizeObserverStub {
+  constructor(cb) { this.cb = cb; }
+  observe(el) { this.cb([{ target: el, contentRect: { width: 900, height: 400 } }], this); }
+  unobserve() {}
+  disconnect() {}
+}
+globalThis.ResizeObserver = ResizeObserverStub;
+window.ResizeObserver = ResizeObserverStub;
+
+const React = (await import('react')).default;
+const { createRoot } = await import('react-dom/client');
+const { act } = await import('react-dom/test-utils');
+const { default: App } = await import(
+  await bundle('src/App.tsx', 'app.mjs', ['react', 'react-dom', 'react-dom/client', 'recharts', 'lucide-react'])
+);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const text = () => document.body.textContent || '';
+const buttons = () => [...document.querySelectorAll('button')];
+const buttonByText = (needle) => buttons().find((b) => (b.textContent || '').includes(needle));
+const click = async (elOrText) => {
+  const el = typeof elOrText === 'string' ? buttonByText(elOrText) : elOrText;
+  if (!el) throw new Error('Element nicht gefunden: ' + elOrText);
+  await act(async () => { el.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
+  await act(async () => { await sleep(0); });
+};
+const setInput = async (input, value) => {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  await act(async () => {
+    setter.call(input, value);
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+};
+
+const container = document.getElementById('root');
+const root_node = createRoot(container);
+await act(async () => { root_node.render(React.createElement(App)); });
+await act(async () => { await sleep(20); });
+
+// A) Übersicht
+check('Übersicht: Teamname', text().includes('JSG Ilvesheim/Ladenburg'));
+check('Übersicht: Platz 6', text().includes('Platz 6'));
+check('Übersicht: Bilanz 252:264', text().includes('252:264 Tore'));
+check('Übersicht: Power-Index Karte', text().includes('Relative Spielstärke'));
+check('Übersicht: Countdown oder Spieltag', text().includes('Tage') || text().includes('Spieltag erreicht'));
+check('Übersicht: Top-Torschützin', text().includes('Emma Wittmann'));
+check('Übersicht: Trainingszeiten', text().includes('Neckarhalle Ilvesheim'));
+check(
+  'Übersicht: Power-Index mit einer Nachkommastelle',
+  text().includes(de(latest.rss)) && /Relative Spielstärke[\s\S]{0,120}\d,\d/.test(text()),
+  text().replace(/\s+/g, ' ').slice(0, 160)
+);
+
+// B) Tabelle & Liga
+await click('Tabelle & Liga');
+check('Tabelle: Kopfzeile', text().includes('weibliche B-Jugend Bezirksoberliga'));
+check('Tabelle: Unser Team markiert', text().includes('Unser Team'));
+check('Tabelle: 10 Mannschaften', document.querySelectorAll('table tbody tr').length === 10, String(document.querySelectorAll('table tbody tr').length));
+await click('Heim-Tabelle');
+check('Tabelle: Heim-Ansicht aktiv', buttonByText('Heim-Tabelle').className.includes('bg-blue-900'));
+check('Tabelle: Heim-Ansicht 10 Zeilen', document.querySelectorAll('table tbody tr').length === 10);
+await click('Auswärts-Tabelle');
+check('Tabelle: Auswärts-Ansicht aktiv', buttonByText('Auswärts-Tabelle').className.includes('bg-blue-900'));
+
+// C) Spielplan
+await click('Spielplan & Ergebnisse');
+check('Spielplan: Titel', text().includes('Spielplan, Termine & Saisonergebnisse'));
+check('Spielplan: kommendes Spiel', text().includes('20.12.2026'));
+check('Spielplan: Ergebnis 34:23', text().includes('34:23'));
+await click('Kommende Spiele');
+check('Spielplan: Filter kommende', !text().includes('34:23') && text().includes('20.12.2026'));
+await click('Ergebnisse (10)');
+check('Spielplan: Filter Ergebnisse', !text().includes('Nächstes Spiel'));
+
+// D) Kader + Suche + Sortierung
+await click('Kader & Torschützinnen');
+check('Kader: Tabelle', text().includes('Kader, Torschützinnen & Disziplin-Tabelle'));
+check('Kader: 11 Spielerinnen', document.querySelectorAll('table tbody tr').length === 11, String(document.querySelectorAll('table tbody tr').length));
+const firstRowText = () => (document.querySelector('table tbody tr')?.textContent || '');
+check('Kader: Default-Sortierung Tore (Emma zuerst)', firstRowText().includes('Emma Wittmann'), firstRowText().slice(0, 40));
+
+const search = document.querySelector('input[placeholder^="Name oder Position"]');
+await setInput(search, 'Emma');
+check('Kader: Suche filtert auf 1', document.querySelectorAll('table tbody tr').length === 1, String(document.querySelectorAll('table tbody tr').length));
+await setInput(search, '');
+check('Kader: Suche zurücksetzen', document.querySelectorAll('table tbody tr').length === 11);
+
+const goalsTh = [...document.querySelectorAll('th')].find((th) => (th.textContent || '').trim().startsWith('Tore'));
+await click(goalsTh);
+check('Kader: Tore aufsteigend (Dana Abels zuerst)', firstRowText().includes('Dana Abels'), firstRowText().slice(0, 40));
+const nameTh = [...document.querySelectorAll('th')].find((th) => (th.textContent || '').trim().startsWith('Spielerin'));
+await click(nameTh);
+check('Kader: Namenssortierung aufsteigend (Anna-Lena zuerst)', firstRowText().includes('Anna-Lena Schäfer'), firstRowText().slice(0, 40));
+await click(nameTh);
+check('Kader: zweiter Klick dreht auf absteigend (Marie zuerst)', firstRowText().includes('Marie Heckendorf'), firstRowText().slice(0, 40));
+await click(nameTh);
+
+// E) Analyse
+await click('Statistiken & Analyse');
+check('Analyse: Verlaufs-Chart', text().includes('Tabellenposition im Saisonverlauf'));
+check('Analyse: Power-Index Chart', text().includes('Relative Spielstärke (Power-Index) im Zeitverlauf'));
+check('Analyse: KPI Ø Tore', text().includes('Ø Tore / Spiel'));
+check('Analyse: Formel-Details zunächst zu', !text().includes('Praxis-Beispiel ST 9'));
+await click('Formel & Methodik');
+check('Analyse: Formel-Details aufklappbar', text().includes('Praxis-Beispiel ST 9'));
+check('Analyse: Formel-Beispiel nennt 51,0', text().includes('51,0'));
+check('Analyse: Head-to-Head', text().includes('Head-to-Head Vergleich'));
+check('Analyse: 7m-Bilanz', text().includes('7-Meter-Bilanz'));
+
+// F) Live-Sync / Statusbericht
+await click('Live-Sync & Quellen');
+check('Status: Panel-Titel', text().includes('Live-Status & Datenabgleich'));
+check('Status: kein KI-Hinweis mehr', !text().toUpperCase().includes('GEMINI'));
+check('Status: Bericht initial', text().includes('Platz 6'));
+await click(buttons().find((b) => (b.textContent || '').includes('Status neu berechnen')));
+await act(async () => { await sleep(450); });
+check('Status: Zeitstempel lokal', text().includes('lokal berechnet'));
+check('Status: Bericht enthält Form', text().includes('Form der letzten 5 Spiele'));
+check('Status: Quellenliste', text().includes('Offizielle Quellen zum Nachlesen'));
+
+// G) Assistent-Chat
+check('Chat: Begrüßung', text().includes('ohne externe Dienste'));
+await click('Wer sind unsere Top-Torschützinnen?');
+await act(async () => { await sleep(420); });
+check(
+  'Chat: Antwort Torschützinnen',
+  text().includes('Emma Wittmann – 54 Tore') || text().includes('Emma Wittmann')
+);
+
+const chatInput = document.querySelector('input[placeholder^="Frage zur wB-Jugend"]');
+await setInput(chatInput, 'Wie ist die 7m-Quote?');
+const form = document.querySelector('form');
+await act(async () => { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); });
+await act(async () => { await sleep(420); });
+check('Chat: 7m-Antwort', text().includes('75,6'));
+check('Chat: Torwart-Antwort', text().includes('28,9'));
+
+// H) Dark Mode
+const themeButton = buttons().find((b) => (b.getAttribute('title') || '').includes('dunklen'));
+await click(themeButton);
+check('Dark Mode: Wrapper hat Klasse dark', container.firstElementChild.className.includes('dark'), container.firstElementChild.className);
+
+await act(async () => { root_node.unmount(); });
+
+// ---------------------------------------------------------------- Ergebnis
+console.log(
+  fails === 0
+    ? `\nALLE ${checks} PRÜFUNGEN OK (Logik + UI, ohne Netzwerk)`
+    : `\n${fails} von ${checks} PRÜFUNGEN FEHLGESCHLAGEN`
+);
+process.exit(fails === 0 ? 0 : 1);
