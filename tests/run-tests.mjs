@@ -65,6 +65,9 @@ const { SEASON_GAME_LOG, SQUAD_PLAYERS, INITIAL_STANDINGS } = data;
 const teamData = await import(await bundle('src/teamData.ts', 'teamdata.mjs'));
 const WB = teamData.buildTeamProfile('wB');
 const WB_ROW = WB.standings.find((t) => t.isJsg);
+const D1 = teamData.buildTeamProfile('d1');
+const D1_NEXT = D1.matches.find((m) => m.status === 'upcoming');
+const D1_OPPONENT = D1_NEXT ? (D1_NEXT.isHome ? D1_NEXT.awayTeam : D1_NEXT.homeTeam) : '';
 
 const timeline = powerIndexTimeline();
 check('Zeitreihe hat 10 Spieltage', timeline.length === 10, String(timeline.length));
@@ -350,6 +353,17 @@ await click('Statistiken & Analyse');
 check('Wechsel wA: Verlauf bis ST 4', text().includes('ST 1 – 4'), text().slice(0, 90));
 
 await setSelect(teamSelect, 'd1');
+await click('Übersicht');
+check(
+  'Wechsel Damen 1: nächster Spieltag sofort aktualisiert',
+  !!D1_NEXT && text().includes(D1_NEXT.dateStr) && text().includes(D1_OPPONENT),
+  `erwartet ${D1_NEXT?.dateStr} / ${D1_OPPONENT}`
+);
+check(
+  'Wechsel Damen 1: Karten-Kachel zeigt Ergebnisse statt wB-Kader',
+  text().includes('Letzte Ergebnisse') && !text().includes('Emma Wittmann'),
+  text().slice(0, 120)
+);
 await click('Tabelle & Liga');
 check('Wechsel Damen 1: Kategorie im Header', text().includes('Damen 1'), text().slice(0, 110));
 check('Wechsel Damen 1: Frauen-Bezirksoberliga', text().includes('Frauen Bezirksoberliga'));

@@ -166,10 +166,13 @@ export default function App() {
     }
   ]);
 
-  // Countdown Timer Effect
+  // Countdown Timer Effect – rechnet bei jedem Mannschaftswechsel neu
   useEffect(() => {
     const nextMatch = matches.find(m => m.highlight && m.isoDate);
-    if (!nextMatch) return;
+    if (!nextMatch || !nextMatch.isoDate) {
+      setCountdown({ days: 0, hours: 0, minutes: 0, seconds: 0, isPast: false });
+      return;
+    }
 
     const targetDate = new Date(nextMatch.isoDate).getTime();
 
@@ -194,7 +197,7 @@ export default function App() {
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [matches]);
+  }, [matches, teamKey]);
 
   // --- DERIVED ANALYTICS & METRICS ---
 
@@ -210,6 +213,22 @@ export default function App() {
 
   const jsgRow = useMemo(() => standings.find(t => t.isJsg) || EMPTY_ROW, [standings, EMPTY_ROW]);
   const opponentRow = useMemo(() => standings.find(t => t.rank === 4) || standings[3] || EMPTY_ROW, [standings, EMPTY_ROW]);
+
+  // Nächstes Spiel der aktiven Mannschaft inkl. Tabellenzeile des Gegners
+  const nextMatch = useMemo(() => matches.find(m => m.status === 'upcoming') ?? null, [matches]);
+  const nextOpponentRow = useMemo(() => {
+    if (!nextMatch) return null;
+    const opponentName = nextMatch.isHome ? nextMatch.awayTeam : nextMatch.homeTeam;
+    return standings.find(r => r.team === opponentName) ?? null;
+  }, [nextMatch, standings]);
+  const nextMatchDayNo = gameLog.length + 1;
+
+  // Letztes Aufeinandertreffen mit dem nächsten Gegner (für den Head-to-Head-Kasten)
+  const previousMeeting = useMemo(() => {
+    if (!nextOpponentRow) return null;
+    const games = gameLog.filter(g => g.opponent === nextOpponentRow.team);
+    return games.length ? games[games.length - 1] : null;
+  }, [gameLog, nextOpponentRow]);
 
   // --- NEW DERIVED DATA 1: TABELLENPOSITION IM SAISONVERLAUF (ST 1 - 10) ---
   const rankTimelineData = useMemo(() => {
@@ -1153,12 +1172,17 @@ export default function App() {
                   </div>
                   <div className="mt-2.5 flex items-baseline gap-2">
                     <span className="text-3xl font-black text-slate-900 dark:text-white">
-                      25,2
+                      {fmt1(jsgRow.goalsFor / Math.max(jsgRow.played, 1))}
                     </span>
                     <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Ø Tore / Spiel</span>
                   </div>
                   <p className="mt-2.5 text-xs text-slate-500 dark:text-slate-400">
-                    7m-Quote: <strong className="text-slate-800 dark:text-slate-200">75,6%</strong> (34/45) • {offensiveRank}. beste Offensive
+                    {team.hasSquad && (
+                      <>
+                        7m-Quote: <strong className="text-slate-800 dark:text-slate-200">75,6%</strong> (34/45) •{' '}
+                      </>
+                    )}
+                    {offensiveRank}. beste Offensive der Liga
                   </p>
                 </div>
               </div>
@@ -1173,7 +1197,8 @@ export default function App() {
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-600 text-white shadow">
-                        <Clock className="w-3.5 h-3.5" /> Spieltag 11 • Nächstes Highlight-Spiel
+                        <Clock className="w-3.5 h-3.5" />
+                        {nextMatch ? `Spieltag ${nextMatchDayNo} • ${nextMatch.isHome ? 'Heimspiel' : 'Auswärtsspiel'}` : 'Kein Spiel angesetzt'}
                       </span>
                       <button
                         onClick={() => setActiveTab('analytics')}
@@ -1185,9 +1210,14 @@ export default function App() {
 
                     <div className="my-5 grid grid-cols-1 sm:grid-cols-7 items-center gap-4 bg-white/5 backdrop-blur-sm rounded-2xl p-4 sm:p-5 border border-white/10">
                       <div className="sm:col-span-3 text-center sm:text-left">
-                        <span className="text-xs uppercase tracking-wider text-blue-300 font-semibold">Heim • Platz 4 (12:8 Pkt | Ø 26,8 Tore)</span>
+                        <span className="text-xs uppercase tracking-wider text-blue-300 font-semibold">
+                          Heim
+                          {nextOpponentRow && nextMatch?.isHome === false
+                            ? ` • Platz ${nextOpponentRow.rank} (${nextOpponentRow.ptsPlus}:${nextOpponentRow.ptsMinus} Pkt | Ø ${fmt1(nextOpponentRow.goalsFor / Math.max(nextOpponentRow.played, 1))} Tore)`
+                            : ''}
+                        </span>
                         <h3 className="text-lg sm:text-xl font-extrabold mt-0.5 leading-snug">
-                          Saase3 Leutershausen Handball
+                          {nextMatch ? nextMatch.homeTeam : '–'}
                         </h3>
                       </div>
 
@@ -1198,9 +1228,14 @@ export default function App() {
                       </div>
 
                       <div className="sm:col-span-3 text-center sm:text-right">
-                        <span className="text-xs uppercase tracking-wider text-red-300 font-semibold">Gast • Platz 6 (8:12 Pkt | Ø 25,2 Tore)</span>
+                        <span className="text-xs uppercase tracking-wider text-red-300 font-semibold">
+                          Gast
+                          {nextOpponentRow && nextMatch?.isHome === true
+                            ? ` • Platz ${nextOpponentRow.rank} (${nextOpponentRow.ptsPlus}:${nextOpponentRow.ptsMinus} Pkt | Ø ${fmt1(nextOpponentRow.goalsFor / Math.max(nextOpponentRow.played, 1))} Tore)`
+                            : ''}
+                        </span>
                         <h3 className="text-lg sm:text-xl font-extrabold mt-0.5 text-white leading-snug">
-                          JSG Ilvesheim/Ladenburg
+                          {nextMatch ? nextMatch.awayTeam : team.info.name}
                         </h3>
                       </div>
                     </div>
@@ -1211,13 +1246,13 @@ export default function App() {
                     <div className="space-y-1.5 text-sm text-blue-100">
                       <div className="flex items-center gap-2 font-semibold text-white">
                         <Calendar className="w-4 h-4 text-red-400 flex-shrink-0" />
-                        <span>Sonntag, 20.12.2026 • Anpfiff: 16:00 Uhr</span>
+                        <span>{nextMatch ? `${nextMatch.dateStr} • Anpfiff: ${nextMatch.timeStr}` : 'Termin folgt'}</span>
                       </div>
                       <div className="flex items-center gap-2 text-blue-200 text-xs sm:text-sm">
                         <MapPin className="w-4 h-4 text-red-400 flex-shrink-0" />
-                        <span>Heinrich-Beck-Halle, Hirschberg-Leutershausen</span>
+                        <span>{nextMatch?.venue ?? '–'}</span>
                         <a
-                          href="https://www.google.com/maps/search/?api=1&query=Heinrich-Beck-Halle+Hirschberg-Leutershausen"
+                          href={`https://www.google.com/maps/search/?api=1&query=${nextMatch?.mapsQuery ?? ''}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-xs font-semibold text-red-300 hover:text-white underline ml-1"
@@ -1263,15 +1298,35 @@ export default function App() {
                     <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-4">
                       <h2 className="font-bold text-base flex items-center gap-2">
                         <Medal className="w-5 h-5 text-red-600" />
-                        Top-Torschützinnen & Team
+                        {team.hasSquad ? 'Top-Torschützinnen & Team' : 'Letzte Ergebnisse'}
                       </h2>
                       <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200">
-                        252 Tore
+                        {team.hasSquad ? `${jsgRow.goalsFor} Tore` : `${gameLog.length} Spiele`}
                       </span>
                     </div>
 
                     <div className="space-y-2.5">
-                      {topScorers.slice(0, 3).map((p, idx) => (
+                      {!team.hasSquad && matches.filter(m => m.status === 'completed').slice(0, 3).map(m => (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-bold truncate">
+                              {m.isHome ? m.awayTeam : m.homeTeam}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">{m.dateStr}</div>
+                          </div>
+                          <span
+                            className={`text-sm font-black tabular-nums ${
+                              m.resultType === 'win' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {m.score}
+                          </span>
+                        </div>
+                      ))}
+                      {team.hasSquad && topScorers.slice(0, 3).map((p, idx) => (
                         <div
                           key={p.id}
                           className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60"
@@ -1301,10 +1356,12 @@ export default function App() {
                       ))}
                     </div>
 
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex justify-between">
-                      <span>Trainerinnen:</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{team.info.coaches.join(' & ') || '–'}</strong>
-                    </div>
+                    {team.info.coaches.length > 0 && (
+                      <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex justify-between">
+                        <span>Trainerinnen:</span>
+                        <strong className="text-slate-800 dark:text-slate-200">{team.info.coaches.join(' & ')}</strong>
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
@@ -1331,7 +1388,7 @@ export default function App() {
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <div>
                       <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
-                        Saisonverlauf • Spieltag 1 – 10
+                        Saisonverlauf • Spieltag 1 – {gameLog.length}
                       </span>
                       <h2 className="text-base sm:text-lg font-extrabold flex items-center gap-2">
                         <LineChartIcon className="w-5 h-5 text-red-600" />
@@ -1378,7 +1435,9 @@ export default function App() {
                   </div>
                   <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Bestwert: <strong className="text-slate-800 dark:text-slate-200">Platz 2 (ST 1)</strong></span>
-                    <span>Aktuell stabil auf <strong className="text-red-600 dark:text-red-400">Platz 6 (ST 9 & ST 10)</strong></span>
+                    <span>
+                      Aktuell auf <strong className="text-red-600 dark:text-red-400">Platz {jsgRow.rank} (ST {gameLog.length})</strong>
+                    </span>
                   </div>
                 </div>
 
@@ -2353,15 +2412,17 @@ export default function App() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-200 dark:border-slate-800">
                   <div>
                     <span className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
-                      Gegner-Check zum Auswärtsspiel am So, 20.12.2026 (16:00 Uhr)
+                      Gegner-Check {nextMatch ? `zum ${nextMatch.isHome ? 'Heimspiel' : 'Auswärtsspiel'} am ${nextMatch.dateStr} (${nextMatch.timeStr})` : '– kein Spiel angesetzt'}
                     </span>
                     <h3 className="text-lg sm:text-xl font-extrabold flex items-center gap-2 mt-0.5">
                       <Swords className="w-5 h-5 text-red-600" />
-                      Head-to-Head Vergleich: JSG Ilvesheim/Ladenburg vs. Saase3 Leutershausen
+                      Head-to-Head Vergleich: {team.info.name} vs. {nextOpponentRow?.team ?? 'Gegner offen'}
                     </h3>
                   </div>
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200 self-start sm:self-center">
-                    Hinspiel (ST 4): 24:30 (HZ 12:15)
+                    {previousMeeting
+                      ? `Hinspiel (${previousMeeting.shortLabel}): ${previousMeeting.gf}:${previousMeeting.ga} (HZ ${previousMeeting.htGf}:${previousMeeting.htGa})`
+                      : 'Kein direktes Duell in dieser Saison'}
                   </span>
                 </div>
 
@@ -2377,7 +2438,7 @@ export default function App() {
                         />
                         <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
                         <Radar
-                          name="JSG Ilvesheim/Ladenburg"
+                          name={team.shortName}
                           dataKey="JSG"
                           stroke="#ef4444"
                           fill="#ef4444"
@@ -2385,7 +2446,7 @@ export default function App() {
                           strokeWidth={2.5}
                         />
                         <Radar
-                          name="Saase3 Leutershausen"
+                          name={nextOpponentRow?.team ?? 'Gegner'}
                           dataKey="Leutershausen"
                           stroke="#3b82f6"
                           fill="#3b82f6"
@@ -2409,9 +2470,9 @@ export default function App() {
                   {/* Direct Bar Duels (7 cols) */}
                   <div className="lg:col-span-7 space-y-3.5">
                     <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider pb-1">
-                      <span className="text-red-600 dark:text-red-400">JSG Ilvesheim/Ladenburg</span>
+                      <span className="text-red-600 dark:text-red-400 truncate max-w-[38%]">{team.shortName}</span>
                       <span className="text-slate-400">Kennzahl</span>
-                      <span className="text-blue-700 dark:text-blue-400">Saase3 Leutershausen</span>
+                      <span className="text-blue-700 dark:text-blue-400 truncate max-w-[38%] text-right">{nextOpponentRow?.team ?? 'Gegner'}</span>
                     </div>
 
                     {headToHeadData.metrics.map((m, idx) => {
@@ -2440,11 +2501,11 @@ export default function App() {
 
                     <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <div className="flex items-center gap-2">
-                        <span>JSG Form:</span>
+                        <span>{team.shortName} Form:</span>
                         <FormBadges formArray={jsgRow.form} />
                       </div>
                       <div className="flex items-center gap-2">
-                        <span>Leutershausen Form:</span>
+                        <span>{(nextOpponentRow?.team ?? 'Gegner').slice(0, 20)} Form:</span>
                         <FormBadges formArray={opponentRow.form} />
                       </div>
                     </div>
@@ -2463,6 +2524,11 @@ export default function App() {
                         <Crosshair className="w-5 h-5 text-red-600" />
                         7-Meter-Bilanz & Torhüter-Quote
                       </h3>
+                      {!team.hasSquad && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Siebenmeter- und Torwartquoten werden nur für die wB geführt.
+                        </p>
+                      )}
                     </div>
                     <span className="px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                       +4,4% über Liga-Ø
@@ -2518,6 +2584,11 @@ export default function App() {
                           <Shield className="w-5 h-5 text-blue-700 dark:text-blue-400" />
                           Disziplin & Fair-Play-Übersicht
                         </h3>
+                        {!team.hasSquad && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Karten und Zeitstrafen werden nur für die wB geführt.
+                          </p>
+                        )}
                       </div>
                       <span className="px-2.5 py-1 rounded-lg text-xs font-black bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200">
                         Fair-Play Top 3
@@ -2684,6 +2755,11 @@ export default function App() {
                       <Medal className="w-5 h-5 text-amber-500" />
                       Torschützinnen-Ranking von {team.shortName}
                     </h3>
+                    {!team.hasSquad && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Einzel-Torschützinnen liegen nur für die wB vor (Quelle: Spielberichte).
+                      </p>
+                    )}
                   </div>
                   <button
                     onClick={() => setActiveTab('squad')}
