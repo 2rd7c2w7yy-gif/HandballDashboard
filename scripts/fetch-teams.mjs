@@ -22,20 +22,17 @@ const outFile = resolve(root, 'src/data/leagues.json');
 const ORG_ID = '216';
 const API = 'https://spo.handball4all.de/service/if_g_json.php';
 
-/** Mannschaften der JSG Ilvesheim/Ladenburg (IDs von den Vereinsseiten). */
+/** Mannschaften von JSG/SG Ilvesheim-Ladenburg (IDs von den Vereinsseiten). */
 const JSG_TEAMS = [
   { key: 'wA', name: 'wA-Jugend', gender: 'w', ageGroup: 'A', leagueId: '164856', teamId: '1477371' },
   { key: 'wB', name: 'wB-Jugend', gender: 'w', ageGroup: 'B', leagueId: '164861', teamId: '1477411' },
   { key: 'wC', name: 'wC-Jugend', gender: 'w', ageGroup: 'C', leagueId: '164876', teamId: '1477526' },
-  { key: 'wD', name: 'wD-Jugend', gender: 'w', ageGroup: 'D', leagueId: '164891', teamId: '1477696' },
   { key: 'mB', name: 'mB-Jugend', gender: 'm', ageGroup: 'B', leagueId: '164786', teamId: '1476766' },
   { key: 'mC', name: 'mC-Jugend', gender: 'm', ageGroup: 'C', leagueId: '164806', teamId: '1476916' },
-  { key: 'mD1', name: 'mD-Jugend', gender: 'm', ageGroup: 'D', leagueId: '164831', teamId: '1477176' },
-  { key: 'mD2', name: 'mD-Jugend 2', gender: 'm', ageGroup: 'D', leagueId: '164841', teamId: '1477241' },
-  { key: 'wE1', name: 'wE-Jugend', gender: 'w', ageGroup: 'E', leagueId: '165701', teamId: '1485326' },
-  { key: 'wE2', name: 'wE-Jugend 2', gender: 'w', ageGroup: 'E', leagueId: '165741', teamId: '1485456' },
-  { key: 'mE1', name: 'mE-Jugend', gender: 'm', ageGroup: 'E', leagueId: '165586', teamId: '1484491' },
-  { key: 'mE2', name: 'mE-Jugend 2', gender: 'm', ageGroup: 'E', leagueId: '165621', teamId: '1484761' },
+  { key: 'd1', name: 'Damen 1', gender: 'w', ageGroup: 'Erwachsene', leagueId: '164756', teamId: '1476361' },
+  { key: 'd2', name: 'Damen 2', gender: 'w', ageGroup: 'Erwachsene', leagueId: '164761', teamId: '1476401' },
+  { key: 'h1', name: 'Herren 1', gender: 'm', ageGroup: 'Erwachsene', leagueId: '164116', teamId: '1473021' },
+  { key: 'h2', name: 'Herren 2', gender: 'm', ageGroup: 'Erwachsene', leagueId: '164131', teamId: '1476291' },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

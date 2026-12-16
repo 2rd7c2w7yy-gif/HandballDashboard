@@ -3296,7 +3296,7 @@ export default function App() {
                 <div className="bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 rounded-2xl p-5 text-xs sm:text-sm flex items-start gap-2.5">
                   <Info className="w-4 h-4 text-blue-700 dark:text-blue-400 flex-shrink-0 mt-0.5" />
                   <span>
-                    <strong>Spielerinnen-Statistiken sind für {team.shortName} noch nicht verfügbar.</strong>{' '}
+                    <strong>Einzel-Statistiken sind für {team.shortName} noch nicht verfügbar.</strong>{' '}
                     Tore, Siebenmeter und Karten stehen beim Verband nur im Spielbericht (PDF) – sobald diese
                     Berichte ausgewertet sind, erscheint hier die Kader-Tabelle.
                   </span>

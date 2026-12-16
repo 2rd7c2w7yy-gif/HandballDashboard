@@ -6,11 +6,11 @@ Rhein-Neckar Bezirksoberliga, Saison 2026/27.
 
 ## Mannschaften
 
-Oben in der App lässt sich zwischen allen gemeldeten JSG-Teams wechseln:
-wA, wB, wC, wD, mB, mC, mD 1, mD 2 sowie wE 1/2 und mE 1/2. Für die acht Mannschaften mit
-geführter Tabelle gibt es Tabelle, Spielplan, Ergebnisse, Halbzeiten und alle Analysen; die
-E-Jugend-Runden laufen ohne Tabellenwertung und zeigen deshalb nur die Termine. Kader- und
-Spielerinnen-Statistiken (Tore, 7m, Karten) sind kuratiert und derzeit nur für die wB gepflegt –
+Oben in der App lässt sich zwischen den Mannschaften wechseln:
+**Jugend** wA, wB, wC, mB, mC · **Erwachsene** Damen 1, Damen 2 (SG Ilvesheim/Ladenburg) sowie
+Herren 1, Herren 2 (SpVgg Ilvesheim). Alle neun Teams haben eine geführte Tabelle, sodass
+Tabelle, Spielplan, Ergebnisse, Halbzeiten und alle Analysen verfügbar sind. Kader- und
+Einzelstatistiken (Tore, 7m, Karten) sind kuratiert und derzeit nur für die wB gepflegt –
 der Verband liefert sie ausschließlich als PDF-Spielbericht.
 
 ## Daten
@@ -27,7 +27,7 @@ der Verband liefert sie ausschließlich als PDF-Spielbericht.
 
 ## Features
 
-- Mannschafts-Auswahl für alle JSG-Teams inkl. Snapshot-Zeitstempel
+- Mannschafts-Auswahl für Jugend (wA–mC) und Erwachsene (Damen 1/2, Herren 1/2) inkl. Snapshot-Zeitstempel
 - Übersicht: KPIs, Countdown zum nächsten Spiel, Tabellen-/Verlaufs-Charts, Heim-/Auswärts-Bilanz
 - Statistiken & Analyse: Tabellenplatz-Verlauf, Relative Spielstärke (Power-Index),
   Spiel-für-Spiel-Torverlauf, Halbzeit-Analyse, Head-to-Head vs. nächster Gegner,

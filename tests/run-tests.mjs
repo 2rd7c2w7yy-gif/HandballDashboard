@@ -237,7 +237,7 @@ check(
 check(
   'Übersicht: Mannschaftsauswahl vorhanden',
   !!document.querySelector('#team-select') &&
-    document.querySelectorAll('#team-select option').length === 12,
+    document.querySelectorAll('#team-select option').length === 9,
   String(document.querySelectorAll('#team-select option').length)
 );
 check(
@@ -348,27 +348,21 @@ check('Wechsel wA: Tabelle mit 6 Teams', document.querySelectorAll('table tbody 
 await click('Statistiken & Analyse');
 check('Wechsel wA: Verlauf bis ST 4', text().includes('ST 1 – 4'), text().slice(0, 90));
 
-await setSelect(teamSelect, 'mD1');
+await setSelect(teamSelect, 'd1');
 await click('Tabelle & Liga');
-check('Wechsel mD1: Tabelle mit 10 Teams', document.querySelectorAll('table tbody tr').length === 10, String(document.querySelectorAll('table tbody tr').length));
-check('Wechsel mD1: gemischte D-Jugend genannt', text().includes('gemischte D-Jugend'));
-await click('Gesamt-Tabelle');
-check(
-  'Wechsel mD1: JSG steht auf Platz 1',
-  (document.querySelector('table tbody tr')?.textContent || '').includes('JSG Ilvesheim/Ladenburg'),
-  (document.querySelector('table tbody tr')?.textContent || '').slice(0, 60)
-);
+check('Wechsel Damen 1: Kategorie im Header', text().includes('Damen 1'), text().slice(0, 110));
+check('Wechsel Damen 1: Frauen-Bezirksoberliga', text().includes('Frauen Bezirksoberliga'));
+check('Wechsel Damen 1: Tabelle mit 10 Teams', document.querySelectorAll('table tbody tr').length === 10, String(document.querySelectorAll('table tbody tr').length));
 
-await setSelect(teamSelect, 'wE1');
-check('Wechsel wE1: Tabellen-Tab ausgeblendet', !buttonByText('Tabelle & Liga'));
-check('Wechsel wE1: Analyse-Tab ausgeblendet', !buttonByText('Statistiken & Analyse'));
-await click('Spielplan & Ergebnisse');
-check('Wechsel wE1: Spielplan zeigt Termine', text().includes('Spielplan, Termine & Saisonergebnisse') && text().includes('JSG Ilvesheim/Ladenburg'));
-await click('Live-Sync & Quellen');
-check('Wechsel wE1: Status ohne Tabellenwertung', text().includes('ohne Ergebniswertung'), text().slice(0, 150));
+await setSelect(teamSelect, 'h2');
+await click('Tabelle & Liga');
+check('Wechsel Herren 2: Kategorie im Header', text().includes('Herren 2'), text().slice(0, 110));
+check('Wechsel Herren 2: Männer-Bezirksklasse', text().includes('Männer 2. Bezirksklasse'));
+check('Wechsel Herren 2: Verein SpVgg Ilvesheim', text().includes('SpVgg Ilvesheim'));
+check('Wechsel Herren 2: Tabelle mit 8 Teams', document.querySelectorAll('table tbody tr').length === 8, String(document.querySelectorAll('table tbody tr').length));
 
 await click('Kader & Torschützinnen');
-check('Wechsel wE1: Kader-Hinweis statt Tabelle', text().includes('Spielerinnen-Statistiken sind für wE-Jugend noch nicht verfügbar'), text().slice(0, 150));
+check('Wechsel Herren 2: Einzel-Statistik-Hinweis', text().includes('Einzel-Statistiken sind für Herren 2 noch nicht verfügbar'), text().slice(0, 150));
 
 await setSelect(teamSelect, 'wB');
 check('Zurück zu wB: Tabelle wieder da', !!buttonByText('Tabelle & Liga'));

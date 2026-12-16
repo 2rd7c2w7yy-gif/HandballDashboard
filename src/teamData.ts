@@ -290,6 +290,9 @@ function mapsQuery(gym: string, town: string) {
 
 function categoryFromLeague(leagueName: string | null, team: RawTeam) {
   const name = (leagueName ?? '').toLowerCase();
+  // Erwachsene: der Verband nennt sie "Frauen"/"Männer", im Verein heißen sie Damen/Herren.
+  if (name.startsWith('frauen')) return team.name; // Damen 1 / Damen 2
+  if (name.startsWith('männer')) return team.name; // Herren 1 / Herren 2
   const age = team.ageGroup || 'B';
   const gender = name.startsWith('weibliche') ? 'Weibliche' : name.startsWith('männliche') ? 'Männliche' : name.startsWith('gemischte') ? 'Gemischte' : team.gender === 'w' ? 'Weibliche' : 'Männliche';
   const prefix = gender === 'Weibliche' ? 'w' : gender === 'Männliche' ? 'm' : 'gem';
@@ -474,8 +477,8 @@ function buildProfile(team: RawTeam): TeamProfile {
     info: {
       name: jsgFull,
       category: categoryFromLeague(league.name, team),
-      clubs: CLUBS,
-      ageGroup: `${team.ageGroup}-Jugend`,
+      clubs: jsgFull.includes('Ladenburg') ? CLUBS : 'SpVgg Ilvesheim (Handball)',
+      ageGroup: /^[A-E]$/.test(team.ageGroup) ? `${team.ageGroup}-Jugend` : 'Erwachsene',
       league: `${league.district ?? 'Rhein-Neckar'} – ${league.name ?? team.leagueName ?? 'Liga'}`,
       season: seasonFromRound(league.round),
       federation: FEDERATION,
