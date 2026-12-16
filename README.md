@@ -28,14 +28,8 @@ Voraussetzung: Node.js 18+ (getestet mit Node 22).
 
 ## Deployment
 
-Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `main`
-und schreibt das Ergebnis nach `docs/` (inkl. `.nojekyll`). GitHub Pages liefert
-dieses Verzeichnis aus:
-
-- Repo-Settings → Pages → Source: **Deploy from a branch**
-- Branch: `main`, Folder: **`/docs`**
-
-Veröffentlichte Adresse:
+Bei jedem Push auf `main` baut `.github/workflows/deploy.yml` die App und
+veröffentlicht sie als Pages-Artifact (Source: **GitHub Actions**):
 
 https://2rd7c2w7yy-gif.github.io/HandballDashboard/
 
