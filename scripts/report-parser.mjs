@@ -162,3 +162,37 @@ export function pickJsgSide(games, teamName) {
   );
 }
 
+
+/**
+ * Liest die "Trainingszeiten" von einer Mannschaftsseite des Vereins
+ * (handball-ilvesheim.de/mannschaften/<slug>/). Format im Text:
+ * "Mittwoch 18.30 – 20.00 Uhr (Neckarhalle Ilvesheim)"
+ */
+export function parseTrainingTimes(html) {
+  const i = html.toLowerCase().indexOf('trainingszeit');
+  if (i < 0) return [];
+  const seg = html
+    .slice(i, i + 4000)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&auml;/g, 'ä')
+    .replace(/&ouml;/g, 'ö')
+    .replace(/&uuml;/g, 'ü')
+    .replace(/&szlig;/g, 'ß')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#8211;/g, '–')
+    .replace(/\s+/g, ' ');
+  const re = /([A-ZÄÖÜ][a-zäöüß]+)\s+(\d{1,2})[.:](\d{2})\s*[–—-]\s*(\d{1,2})[.:](\d{2})\s*Uhr\s*\(([^)]+)\)/g;
+  const out = [];
+  let m;
+  while ((m = re.exec(seg))) {
+    out.push({
+      day: m[1],
+      time: `${m[2]}:${m[3]} – ${m[4]}:${m[5]} Uhr`,
+      venue: m[6].trim(),
+    });
+  }
+  return out;
+}

@@ -250,6 +250,7 @@ check('Übersicht: Power-Index Karte', text().includes('Relative Spielstärke'))
 check('Übersicht: Countdown oder Spieltag', text().includes('Tage') || text().includes('Spieltag erreicht'));
 check('Übersicht: Top-Torschützin', text().includes(WB_TOP.name), WB_TOP.name);
 check('Übersicht: Trainingszeiten', text().includes('Neckarhalle Ilvesheim'));
+check('Übersicht wB: Trainingszeit 18:30', text().includes('18:30'));
 check(
   'Übersicht: Power-Index mit einer Nachkommastelle',
   /Relative Spielstärke[\s\S]{0,160}\d+,\d/.test(text()),
@@ -400,6 +401,11 @@ check(
   'Wechsel Damen 1: eigene Kader-Daten statt wB',
   !text().includes(WB_TOP.name) && D1P.squad.length > 0,
   `D1-Spieler: ${D1P.squad.length}`
+);
+check(
+  'Wechsel Damen 1: Trainingszeit 20:00 Uhr statt 18:30',
+  text().includes('20:00') && !text().includes('18:30'),
+  text().match(/\d{2}:\d{2}/g)?.slice(0, 4).join(' ')
 );
 await click('Statistiken & Analyse');
 check(

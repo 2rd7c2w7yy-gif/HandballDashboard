@@ -1,27 +1,9 @@
-// Nur noch kuratierte Zusatzdaten: Trainingszeiten und Quellenlinks.
-// Tabellen, Spielpläne, Ergebnisse und Kaderdaten kommen aus src/data/leagues.json (npm run fetch:data).
+// Nur noch kuratierte Zusatzdaten: Quellenlinks.
+// Tabellen, Spielpläne, Ergebnisse, Kader- und Trainingsdaten kommen aus
+// src/data/leagues.json (npm run fetch:data, Trainingszeiten von den Vereinsseiten).
 
 // Kader- und Sonderstatistiken kommen aus den offiziellen Spielberichten (PDF), siehe
 // scripts/report-parser.mjs und src/data/leagues.json (Feld "squad" je Mannschaft).
-
-export const TRAINING_SCHEDULE = [
-  {
-    day: 'Mittwoch',
-    time: '18:30 – 20:00 Uhr',
-    venue: 'Neckarhalle Ilvesheim',
-    address: 'Schloßstraße / Kanalstraße, 68549 Ilvesheim',
-    clubHost: 'SpVgg Ilvesheim',
-    mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Neckarhalle+Ilvesheim'
-  },
-  {
-    day: 'Donnerstag',
-    time: '18:45 – 20:15 Uhr',
-    venue: 'Lobdengauhalle Ladenburg',
-    address: 'Realschulstraße, 68526 Ladenburg',
-    clubHost: 'LSV Ladenburg',
-    mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Lobdengauhalle+Ladenburg'
-  }
-];
 
 export const PUBLIC_SOURCES = [
   {

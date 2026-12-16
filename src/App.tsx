@@ -64,7 +64,7 @@ import {
   Cell
 } from 'recharts';
 
-import { TRAINING_SCHEDULE, PUBLIC_SOURCES } from './data';
+import { PUBLIC_SOURCES } from './data';
 import {
   TEAM_OPTIONS,
   DEFAULT_TEAM_KEY,
@@ -1704,7 +1704,7 @@ export default function App() {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {TRAINING_SCHEDULE.map(t => (
+                  {team.training.map(t => (
                     <div
                       key={t.day}
                       className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-3"
@@ -3405,7 +3405,7 @@ export default function App() {
                 </div>
 
                 <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {TRAINING_SCHEDULE.map(item => (
+                  {team.training.map(item => (
                     <div
                       key={item.day}
                       className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 flex flex-col justify-between gap-4"

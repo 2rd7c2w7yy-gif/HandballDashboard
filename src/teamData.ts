@@ -85,6 +85,7 @@ type RawTeam = {
   squad?: SquadPlayer[];
   reportCount?: number;
   squadGoalSum?: number;
+  training?: { day: string; time: string; venue: string }[];
 };
 
 type Snapshot = {
@@ -170,6 +171,45 @@ export type MatchCard = {
   reportUrl?: string;
 };
 
+export type TrainingSlot = {
+  day: string;
+  time: string;
+  venue: string;
+  address: string;
+  clubHost: string;
+  mapsUrl: string;
+};
+
+/** Hallen der JSG mit Adresse, Stammverein und Google-Maps-Abfrage. */
+const VENUES: Record<string, { address: string; clubHost: string; mapsQuery: string }> = {
+  'Neckarhalle Ilvesheim': {
+    address: 'Schloßstraße / Kanalstraße, 68549 Ilvesheim',
+    clubHost: 'SpVgg Ilvesheim',
+    mapsQuery: 'Neckarhalle+Ilvesheim',
+  },
+  'Lobdengauhalle Ladenburg': {
+    address: 'Realschulstraße, 68526 Ladenburg',
+    clubHost: 'LSV Ladenburg',
+    mapsQuery: 'Lobdengauhalle+Ladenburg',
+  },
+};
+
+function enrichTraining(raw: RawTeam['training']): TrainingSlot[] {
+  return (raw ?? []).map((t) => {
+    const v = VENUES[t.venue];
+    return {
+      day: t.day,
+      time: t.time,
+      venue: t.venue,
+      address: v?.address ?? '',
+      clubHost: v?.clubHost ?? 'JSG Ilvesheim/Ladenburg',
+      mapsUrl: v
+        ? `https://www.google.com/maps/search/?api=1&query=${v.mapsQuery}`
+        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.venue)}`,
+    };
+  });
+}
+
 export type TeamProfile = {
   key: string;
   shortName: string;
@@ -192,6 +232,7 @@ export type TeamProfile = {
   standings: StandingRow[];
   gameLog: GameLogEntry[];
   matches: MatchCard[];
+  training: TrainingSlot[];
   updated: string | null;
   source: string;
 };
@@ -540,6 +581,7 @@ function buildProfile(team: RawTeam): TeamProfile {
     standings,
     gameLog,
     matches: [...upcoming, ...completed],
+    training: enrichTraining(team.training),
     updated: league.updated,
     source: snapshot.source,
   };

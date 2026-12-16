@@ -1,7 +1,7 @@
 // Lokale Auswertung der JSG-Daten: Statusbericht und regelbasierter Team-Assistent.
 // Es werden keine externen Dienste, Schlüssel oder Netzwerkzugriffe benötigt.
 
-import { TRAINING_SCHEDULE, PUBLIC_SOURCES } from './data';
+import { PUBLIC_SOURCES } from './data';
 import { buildTeamProfile } from './teamData';
 
 // Der Bericht und die Antworten der wB-Jugend nutzen jetzt dieselbe Datenbasis
@@ -228,7 +228,7 @@ Form: ${JSG.form.join(' – ')}`,
   }
 
   if (has(q, 'training', 'trainingszeit', 'halle', 'hallen', 'anfahrt', 'maps')) {
-    const lines = TRAINING_SCHEDULE.map(
+    const lines = WB_PROFILE.training.map(
       (s) => `• **${s.day}**, ${s.time} – ${s.venue} (${s.clubHost})\n  ${s.address}`
     ).join('\n');
     return {

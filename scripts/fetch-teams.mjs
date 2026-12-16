@@ -25,20 +25,33 @@ const API = 'https://spo.handball4all.de/service/if_g_json.php';
 
 /** Mannschaften von JSG/SG Ilvesheim-Ladenburg (IDs von den Vereinsseiten). */
 const JSG_TEAMS = [
-  { key: 'wA', name: 'wA-Jugend', gender: 'w', ageGroup: 'A', leagueId: '164856', teamId: '1477371' },
-  { key: 'wB', name: 'wB-Jugend', gender: 'w', ageGroup: 'B', leagueId: '164861', teamId: '1477411' },
-  { key: 'wC', name: 'wC-Jugend', gender: 'w', ageGroup: 'C', leagueId: '164876', teamId: '1477526' },
-  { key: 'mB', name: 'mB-Jugend', gender: 'm', ageGroup: 'B', leagueId: '164786', teamId: '1476766' },
-  { key: 'mC', name: 'mC-Jugend', gender: 'm', ageGroup: 'C', leagueId: '164806', teamId: '1476916' },
-  { key: 'd1', name: 'Damen 1', gender: 'w', ageGroup: 'Erwachsene', leagueId: '164756', teamId: '1476361' },
-  { key: 'd2', name: 'Damen 2', gender: 'w', ageGroup: 'Erwachsene', leagueId: '164761', teamId: '1476401' },
-  { key: 'h1', name: 'Herren 1', gender: 'm', ageGroup: 'Erwachsene', leagueId: '164116', teamId: '1473021' },
-  { key: 'h2', name: 'Herren 2', gender: 'm', ageGroup: 'Erwachsene', leagueId: '164131', teamId: '1476291' },
+  { key: 'wA', slug: 'wa-jugend', name: 'wA-Jugend', gender: 'w', ageGroup: 'A', leagueId: '164856', teamId: '1477371' },
+  { key: 'wB', slug: 'wb-jugend', name: 'wB-Jugend', gender: 'w', ageGroup: 'B', leagueId: '164861', teamId: '1477411' },
+  { key: 'wC', slug: 'wc-jugend', name: 'wC-Jugend', gender: 'w', ageGroup: 'C', leagueId: '164876', teamId: '1477526' },
+  { key: 'mB', slug: 'mb-jugend', name: 'mB-Jugend', gender: 'm', ageGroup: 'B', leagueId: '164786', teamId: '1476766' },
+  { key: 'mC', slug: 'mc-jugend', name: 'mC-Jugend', gender: 'm', ageGroup: 'C', leagueId: '164806', teamId: '1476916' },
+  { key: 'd1', slug: 'damen-1', name: 'Damen 1', gender: 'w', ageGroup: 'Erwachsene', leagueId: '164756', teamId: '1476361' },
+  { key: 'd2', slug: 'damen-2', name: 'Damen 2', gender: 'w', ageGroup: 'Erwachsene', leagueId: '164761', teamId: '1476401' },
+  { key: 'h1', slug: 'herren-1', name: 'Herren 1', gender: 'm', ageGroup: 'Erwachsene', leagueId: '164116', teamId: '1473021' },
+  { key: 'h2', slug: 'herren-2', name: 'Herren 2', gender: 'm', ageGroup: 'Erwachsene', leagueId: '164131', teamId: '1476291' },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-import { fetchReportText, parseRoster, aggregateSquad, pickJsgSide } from './report-parser.mjs';
+/** Trainingszeiten von der Mannschaftsseite des Stammvereins (SpVgg Ilvesheim). */
+async function fetchTrainingPage(slug) {
+  try {
+    const res = await fetch(`https://www.handball-ilvesheim.de/mannschaften/${slug}/`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (HandballDashboard Datenabgleich)' },
+    });
+    if (!res.ok) return null;
+    return parseTrainingTimes(await res.text());
+  } catch {
+    return null;
+  }
+}
+
+import { fetchReportText, parseRoster, aggregateSquad, pickJsgSide, parseTrainingTimes } from './report-parser.mjs';
 
 async function fetchLeague(leagueId) {
   const url = `${API}?cmd=ps&og=${ORG_ID}&cl=${leagueId}&ca=1`;
@@ -177,6 +190,10 @@ async function main() {
       const squad = aggregateSquad(rosterEntries);
       const squadGoals = squad.reduce((a, p) => a + p.goals, 0);
 
+      // Trainingszeiten der Mannschaft von der Vereinsseite holen
+      const prevTeam = previous?.teams?.find((t) => t.key === team.key);
+      const training = (await fetchTrainingPage(team.slug)) ?? prevTeam?.training ?? [];
+
       teams.push({
         ...team,
         leagueName: (head.name ?? '').trim() || null,
@@ -185,6 +202,7 @@ async function main() {
         squad,
         reportCount: reportGames.length,
         squadGoalSum: squadGoals,
+        training,
       });
 
       console.log(
@@ -203,10 +221,11 @@ async function main() {
           squad: previous?.teams?.find((t) => t.key === team.key)?.squad ?? [],
           reportCount: previous?.teams?.find((t) => t.key === team.key)?.reportCount ?? 0,
           squadGoalSum: previous?.teams?.find((t) => t.key === team.key)?.squadGoalSum ?? 0,
+          training: previous?.teams?.find((t) => t.key === team.key)?.training ?? [],
         });
       } else {
         leagues[team.leagueId] = { id: team.leagueId, name: null, shortName: null, district: null, round: null, updated: null, standings: [], games: [], error: String(err.message ?? err) };
-        teams.push({ ...team, leagueName: null, district: null, hasTable: false, squad: [], reportCount: 0, squadGoalSum: 0 });
+        teams.push({ ...team, leagueName: null, district: null, hasTable: false, squad: [], reportCount: 0, squadGoalSum: 0, training: [] });
       }
     }
     await sleep(400);
