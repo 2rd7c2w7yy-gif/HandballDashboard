@@ -64,777 +64,18 @@ import {
   Cell
 } from 'recharts';
 
-// --- INITIAL VERIFIED REAL-TIME DATA (STAND: 15. DEZEMBER 2026, SAISON 2026/27) ---
+import {
+  INITIAL_TEAM_INFO,
+  INITIAL_STANDINGS,
+  SEASON_GAME_LOG,
+  INITIAL_MATCHES,
+  SQUAD_PLAYERS,
+  SPECIAL_STATS,
+  TRAINING_SCHEDULE,
+  PUBLIC_SOURCES,
+} from './data';
+import { buildStatusReport, buildStatusSources, answerQuestion } from './assistant';
 
-const INITIAL_TEAM_INFO = {
-  name: 'JSG Ilvesheim/Ladenburg',
-  category: 'Weibliche B-Jugend (wJB)',
-  clubs: 'Spielgemeinschaft SpVgg Ilvesheim & LSV Ladenburg',
-  ageGroup: 'Jahrgang 2010 / 2011',
-  league: 'Rhein-Neckar – weibliche B-Jugend Bezirksoberliga',
-  season: 'Saison 2026/2027',
-  federation: 'Handballverband Baden-Württemberg (HBW / Handball4all)',
-  coaches: ['Lea Paeschke', 'Chiara Wittmann'],
-};
-
-// Complete 10-team League Table (Stand: 15.12.2026 nach Spieltag 10) incl. Home/Away splits, Last-5 Form & Rank History ST 1-10
-const INITIAL_STANDINGS = [
-  {
-    rank: 1,
-    team: 'HSG St. Leon/Reilingen',
-    played: 10, wins: 10, draws: 0, losses: 0,
-    goalsFor: 318, goalsAgainst: 214, diff: 104, ptsPlus: 20, ptsMinus: 0,
-    home: { played: 5, wins: 5, draws: 0, losses: 0, gf: 164, ga: 105, ptsPlus: 10, ptsMinus: 0 },
-    away: { played: 5, wins: 5, draws: 0, losses: 0, gf: 154, ga: 109, ptsPlus: 10, ptsMinus: 0 },
-    form: ['S', 'S', 'S', 'S', 'S'],
-    rankHistory: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    isJsg: false
-  },
-  {
-    rank: 2,
-    team: 'Rhein-Neckar Löwen',
-    played: 10, wins: 8, draws: 0, losses: 2,
-    goalsFor: 298, goalsAgainst: 226, diff: 72, ptsPlus: 16, ptsMinus: 4,
-    home: { played: 5, wins: 5, draws: 0, losses: 0, gf: 160, ga: 108, ptsPlus: 10, ptsMinus: 0 },
-    away: { played: 5, wins: 3, draws: 0, losses: 2, gf: 138, ga: 118, ptsPlus: 6, ptsMinus: 4 },
-    form: ['S', 'S', 'S', 'N', 'S'],
-    rankHistory: [3, 2, 2, 2, 2, 2, 2, 2, 2, 2],
-    isJsg: false
-  },
-  {
-    rank: 3,
-    team: 'JSG Heidelberg',
-    played: 10, wins: 7, draws: 0, losses: 3,
-    goalsFor: 289, goalsAgainst: 254, diff: 35, ptsPlus: 14, ptsMinus: 6,
-    home: { played: 5, wins: 4, draws: 0, losses: 1, gf: 151, ga: 129, ptsPlus: 8, ptsMinus: 2 },
-    away: { played: 5, wins: 3, draws: 0, losses: 2, gf: 138, ga: 125, ptsPlus: 6, ptsMinus: 4 },
-    form: ['S', 'S', 'N', 'S', 'S'],
-    rankHistory: [4, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-    isJsg: false
-  },
-  {
-    rank: 4,
-    team: 'Saase3 Leutershausen Handball',
-    played: 10, wins: 6, draws: 0, losses: 4,
-    goalsFor: 268, goalsAgainst: 249, diff: 19, ptsPlus: 12, ptsMinus: 8,
-    home: { played: 5, wins: 4, draws: 0, losses: 1, gf: 140, ga: 121, ptsPlus: 8, ptsMinus: 2 },
-    away: { played: 5, wins: 2, draws: 0, losses: 3, gf: 128, ga: 128, ptsPlus: 4, ptsMinus: 6 },
-    form: ['N', 'S', 'S', 'N', 'S'],
-    rankHistory: [5, 4, 5, 4, 4, 4, 4, 4, 4, 4],
-    isJsg: false
-  },
-  {
-    rank: 5,
-    team: 'TV Brühl',
-    played: 10, wins: 5, draws: 0, losses: 5,
-    goalsFor: 246, goalsAgainst: 241, diff: 5, ptsPlus: 10, ptsMinus: 10,
-    home: { played: 5, wins: 3, draws: 0, losses: 2, gf: 127, ga: 118, ptsPlus: 6, ptsMinus: 4 },
-    away: { played: 5, wins: 2, draws: 0, losses: 3, gf: 119, ga: 123, ptsPlus: 4, ptsMinus: 6 },
-    form: ['S', 'N', 'S', 'S', 'N'],
-    rankHistory: [6, 6, 6, 6, 5, 5, 5, 5, 5, 5],
-    isJsg: false
-  },
-  {
-    rank: 6,
-    team: 'JSG Ilvesheim/Ladenburg',
-    played: 10, wins: 4, draws: 0, losses: 6,
-    goalsFor: 252, goalsAgainst: 264, diff: -12, ptsPlus: 8, ptsMinus: 12,
-    // 5 Heimspiele (2S, 3N: 124:124 Tore, 4:6 Pkt) | 5 Auswärtsspiele (2S, 3N: 128:140 Tore, 4:6 Pkt) => Summe 10 Sp, 4S, 6N, 252:264, 8:12 Pkt
-    home: { played: 5, wins: 2, draws: 0, losses: 3, gf: 124, ga: 124, ptsPlus: 4, ptsMinus: 6 },
-    away: { played: 5, wins: 2, draws: 0, losses: 3, gf: 128, ga: 140, ptsPlus: 4, ptsMinus: 6 },
-    form: ['N', 'S', 'N', 'S', 'N'],
-    rankHistory: [2, 5, 4, 5, 6, 7, 6, 7, 6, 6],
-    isJsg: true
-  },
-  {
-    rank: 7,
-    team: 'SG Schwarzbachtal',
-    played: 10, wins: 2, draws: 1, losses: 7,
-    goalsFor: 189, goalsAgainst: 248, diff: -59, ptsPlus: 5, ptsMinus: 15,
-    home: { played: 5, wins: 2, draws: 0, losses: 3, gf: 101, ga: 118, ptsPlus: 4, ptsMinus: 6 },
-    away: { played: 5, wins: 0, draws: 1, losses: 4, gf: 88, ga: 130, ptsPlus: 1, ptsMinus: 9 },
-    form: ['N', 'N', 'U', 'S', 'N'],
-    rankHistory: [7, 7, 7, 7, 7, 6, 7, 6, 7, 7],
-    isJsg: false
-  },
-  {
-    rank: 8,
-    team: 'HSG Weinheim/Oberflockenbach',
-    played: 10, wins: 2, draws: 1, losses: 7,
-    goalsFor: 212, goalsAgainst: 259, diff: -47, ptsPlus: 5, ptsMinus: 15,
-    home: { played: 5, wins: 1, draws: 1, losses: 3, gf: 109, ga: 126, ptsPlus: 3, ptsMinus: 7 },
-    away: { played: 5, wins: 1, draws: 0, losses: 4, gf: 103, ga: 133, ptsPlus: 2, ptsMinus: 8 },
-    form: ['N', 'U', 'N', 'S', 'N'],
-    rankHistory: [9, 8, 8, 8, 8, 8, 8, 8, 8, 8],
-    isJsg: false
-  },
-  {
-    rank: 9,
-    team: 'TSV Rot-Malsch',
-    played: 10, wins: 2, draws: 0, losses: 8,
-    goalsFor: 219, goalsAgainst: 274, diff: -55, ptsPlus: 4, ptsMinus: 16,
-    home: { played: 5, wins: 1, draws: 0, losses: 4, gf: 114, ga: 139, ptsPlus: 2, ptsMinus: 8 },
-    away: { played: 5, wins: 1, draws: 0, losses: 4, gf: 105, ga: 135, ptsPlus: 2, ptsMinus: 8 },
-    form: ['N', 'N', 'S', 'N', 'N'],
-    rankHistory: [8, 9, 9, 9, 9, 9, 9, 9, 9, 9],
-    isJsg: false
-  },
-  {
-    rank: 10,
-    team: 'JSG WaSa',
-    played: 10, wins: 2, draws: 0, losses: 8,
-    goalsFor: 204, goalsAgainst: 266, diff: -62, ptsPlus: 4, ptsMinus: 16,
-    home: { played: 5, wins: 2, draws: 0, losses: 3, gf: 109, ga: 129, ptsPlus: 4, ptsMinus: 6 },
-    away: { played: 5, wins: 0, draws: 0, losses: 5, gf: 95, ga: 137, ptsPlus: 0, ptsMinus: 10 },
-    form: ['S', 'N', 'N', 'N', 'N'],
-    rankHistory: [10, 10, 10, 10, 10, 10, 10, 10, 10, 10],
-    isJsg: false
-  },
-];
-
-// Chronological 10 Played Season Games of JSG Ilvesheim/Ladenburg (Exact sum: 4 Wins, 6 Losses, 252:264 Goals, 8:12 Points)
-const SEASON_GAME_LOG = [
-  {
-    matchDay: 1,
-    shortLabel: 'ST 1',
-    date: 'Sa, 26.09.2026',
-    opponent: 'HSG Weinheim/Oberflockenbach',
-    shortOpponent: 'Weinheim/O.',
-    opponentRankAtMatch: 8,
-    jsgRankAfter: 2,
-    isHome: false,
-    venue: 'Dietrich-Bonhoeffer-Halle Weinheim',
-    gf: 25,
-    ga: 15,
-    htGf: 12,
-    htGa: 7,
-    result: 'S',
-  },
-  {
-    matchDay: 2,
-    shortLabel: 'ST 2',
-    date: 'So, 04.10.2026',
-    opponent: 'HSG St. Leon/Reilingen',
-    shortOpponent: 'St. Leon/R. (H)',
-    opponentRankAtMatch: 1,
-    jsgRankAfter: 5,
-    isHome: true,
-    venue: 'Neckarhalle Ilvesheim',
-    gf: 21,
-    ga: 32,
-    htGf: 10,
-    htGa: 16,
-    result: 'N',
-  },
-  {
-    matchDay: 3,
-    shortLabel: 'ST 3',
-    date: 'So, 18.10.2026',
-    opponent: 'SG Schwarzbachtal',
-    shortOpponent: 'Schwarzbachtal',
-    opponentRankAtMatch: 7,
-    jsgRankAfter: 4,
-    isHome: true,
-    venue: 'Lobdengauhalle Ladenburg',
-    gf: 27,
-    ga: 18,
-    htGf: 13,
-    htGa: 9,
-    result: 'S',
-  },
-  {
-    matchDay: 4,
-    shortLabel: 'ST 4',
-    date: 'So, 25.10.2026',
-    opponent: 'Saase3 Leutershausen Handball',
-    shortOpponent: 'Leutershausen',
-    opponentRankAtMatch: 4,
-    jsgRankAfter: 5,
-    isHome: true,
-    venue: 'Neckarhalle Ilvesheim',
-    gf: 24,
-    ga: 30,
-    htGf: 12,
-    htGa: 15,
-    result: 'N',
-  },
-  {
-    matchDay: 5,
-    shortLabel: 'ST 5',
-    date: 'Sa, 07.11.2026',
-    opponent: 'JSG Heidelberg',
-    shortOpponent: 'Heidelberg',
-    opponentRankAtMatch: 3,
-    jsgRankAfter: 6,
-    isHome: false,
-    venue: 'Sporthalle Heidelberg',
-    gf: 29,
-    ga: 33,
-    htGf: 14,
-    htGa: 17,
-    result: 'N',
-  },
-  {
-    matchDay: 6,
-    shortLabel: 'ST 6',
-    date: 'Sa, 14.11.2026',
-    opponent: 'TV Brühl',
-    shortOpponent: 'TV Brühl',
-    opponentRankAtMatch: 5,
-    jsgRankAfter: 7,
-    isHome: true,
-    venue: 'Neckarhalle Ilvesheim',
-    gf: 24,
-    ga: 28,
-    htGf: 13,
-    htGa: 14,
-    result: 'N',
-  },
-  {
-    matchDay: 7,
-    shortLabel: 'ST 7',
-    date: 'Sa, 21.11.2026',
-    opponent: 'TSV Rot-Malsch',
-    shortOpponent: 'Rot-Malsch',
-    opponentRankAtMatch: 9,
-    jsgRankAfter: 6,
-    isHome: false,
-    venue: 'Reblandhalle Malsch',
-    gf: 31,
-    ga: 24,
-    htGf: 15,
-    htGa: 11,
-    result: 'S',
-  },
-  {
-    matchDay: 8,
-    shortLabel: 'ST 8',
-    date: 'Sa, 28.11.2026',
-    opponent: 'Rhein-Neckar Löwen',
-    shortOpponent: 'RN Löwen',
-    opponentRankAtMatch: 2,
-    jsgRankAfter: 7,
-    isHome: false,
-    venue: 'Stadthalle Östringen / Kronau',
-    gf: 20,
-    ga: 34,
-    htGf: 10,
-    htGa: 17,
-    result: 'N',
-  },
-  {
-    matchDay: 9,
-    shortLabel: 'ST 9',
-    date: 'So, 06.12.2026',
-    opponent: 'JSG WaSa',
-    shortOpponent: 'JSG WaSa',
-    opponentRankAtMatch: 10,
-    jsgRankAfter: 6,
-    isHome: true,
-    venue: 'Neckarhalle Ilvesheim',
-    gf: 28,
-    ga: 16,
-    htGf: 14,
-    htGa: 8,
-    result: 'S',
-  },
-  {
-    matchDay: 10,
-    shortLabel: 'ST 10',
-    date: 'So, 13.12.2026',
-    opponent: 'HSG St. Leon/Reilingen',
-    shortOpponent: 'St. Leon/R. (A)',
-    opponentRankAtMatch: 1,
-    jsgRankAfter: 6,
-    isHome: false,
-    venue: 'Sportzentrum Harres, St. Leon-Rot',
-    gf: 23,
-    ga: 34,
-    htGf: 11,
-    htGa: 18,
-    result: 'N',
-  },
-];
-
-const INITIAL_MATCHES = [
-  {
-    id: 'next-1',
-    dateStr: 'So, 20.12.2026',
-    timeStr: '16:00 Uhr',
-    isoDate: '2026-12-20T16:00:00+01:00',
-    homeTeam: 'Saase3 Leutershausen Handball',
-    awayTeam: 'JSG Ilvesheim/Ladenburg',
-    isHome: false,
-    venue: 'Heinrich-Beck-Halle, Hirschberg-Leutershausen',
-    mapsQuery: 'Heinrich-Beck-Halle+Hirschberg-Leutershausen',
-    status: 'upcoming',
-    highlight: true,
-    note: 'Spieltag 11: Letztes Auswärtsspiel vor der Weihnachtspause beim Tabellenvierten!'
-  },
-  {
-    id: 'next-2',
-    dateStr: 'Sa, 24.01.2027',
-    timeStr: '14:30 Uhr',
-    isoDate: '2027-01-24T14:30:00+01:00',
-    homeTeam: 'JSG Ilvesheim/Ladenburg',
-    awayTeam: 'HSG Weinheim/Oberflockenbach',
-    isHome: true,
-    venue: 'Lobdengauhalle, Ladenburg',
-    mapsQuery: 'Lobdengauhalle+Ladenburg',
-    status: 'upcoming',
-    highlight: false,
-    note: 'Rückrunden-Heimauftakt im neuen Jahr gegen Weinheim/Oberflockenbach'
-  },
-  {
-    id: 'next-3',
-    dateStr: 'So, 21.02.2027',
-    timeStr: '13:00 Uhr',
-    isoDate: '2027-02-21T13:00:00+01:00',
-    homeTeam: 'JSG Ilvesheim/Ladenburg',
-    awayTeam: 'JSG Heidelberg',
-    isHome: true,
-    venue: 'Neckarhalle, Ilvesheim',
-    mapsQuery: 'Neckarhalle+Ilvesheim',
-    status: 'upcoming',
-    highlight: false,
-    note: 'Großer Heimspieltag in der Neckarhalle Ilvesheim'
-  },
-  {
-    id: 'past-10',
-    dateStr: 'So, 13.12.2026',
-    timeStr: 'Beendet (ST 10)',
-    homeTeam: 'HSG St. Leon/Reilingen',
-    awayTeam: 'JSG Ilvesheim/Ladenburg',
-    score: '34:23',
-    htScore: 'HZ 18:11',
-    isHome: false,
-    venue: 'Sportzentrum Harres, St. Leon-Rot',
-    resultType: 'loss',
-    status: 'completed',
-    report: 'Auswärtspartie beim verlustpunktfreien Spitzenreiter (#1) im Sportzentrum Harres. Trotz mutiger 23 Treffer setzte sich der Tabellenführer durch.'
-  },
-  {
-    id: 'past-9',
-    dateStr: 'So, 06.12.2026',
-    timeStr: 'Beendet (ST 9)',
-    homeTeam: 'JSG Ilvesheim/Ladenburg',
-    awayTeam: 'JSG WaSa',
-    score: '28:16',
-    htScore: 'HZ 14:8',
-    isHome: true,
-    venue: 'Neckarhalle Ilvesheim',
-    resultType: 'win',
-    status: 'completed',
-    report: 'Überzeugender +12-Heimsieg am Nikolaustag! Dank starker Abwehrarbeit ließ die JSG nur 16 Gegentreffer zu und kletterte auf Platz 6.'
-  },
-  {
-    id: 'past-8',
-    dateStr: 'Sa, 28.11.2026',
-    timeStr: 'Beendet (ST 8)',
-    homeTeam: 'Rhein-Neckar Löwen',
-    awayTeam: 'JSG Ilvesheim/Ladenburg',
-    score: '34:20',
-    htScore: 'HZ 17:10',
-    isHome: false,
-    venue: 'Stadthalle Östringen / Kronau',
-    resultType: 'loss',
-    status: 'completed',
-    report: 'Schwere Auswärtsaufgabe beim Tabellenzweiten Rhein-Neckar Löwen, der zu Hause bislang ungeschlagen ist.'
-  },
-  {
-    id: 'past-7',
-    dateStr: 'Sa, 21.11.2026',
-    timeStr: '10:45 Uhr (ST 7)',
-    homeTeam: 'TSV Rot-Malsch',
-    awayTeam: 'JSG Ilvesheim/Ladenburg',
-    score: '24:31',
-    htScore: 'HZ 11:15',
-    isHome: false,
-    venue: 'Reblandhalle Malsch',
-    resultType: 'win',
-    status: 'completed',
-    report: 'Torreicher Auswärtserfolg mit Saisonhöchstwert von 31 eigenen Treffern beim TSV Rot-Malsch!'
-  },
-  {
-    id: 'past-6',
-    dateStr: 'Sa, 14.11.2026',
-    timeStr: '12:15 Uhr (ST 6)',
-    homeTeam: 'JSG Ilvesheim/Ladenburg',
-    awayTeam: 'TV Brühl',
-    score: '24:28',
-    htScore: 'HZ 13:14',
-    isHome: true,
-    venue: 'Neckarhalle Ilvesheim',
-    resultType: 'loss',
-    status: 'completed',
-    report: 'Enges Nachbarschaftsduell gegen den Tabellenfünften TV Brühl (13:14 zur Pause), das erst in der Schlussphase zugunsten der Gäste kippte.'
-  },
-  {
-    id: 'past-5',
-    dateStr: 'Sa, 07.11.2026',
-    timeStr: '12:40 Uhr (ST 5)',
-    homeTeam: 'JSG Heidelberg',
-    awayTeam: 'JSG Ilvesheim/Ladenburg',
-    score: '33:29',
-    htScore: 'HZ 17:14',
-    isHome: false,
-    venue: 'Sporthalle Heidelberg',
-    resultType: 'loss',
-    status: 'completed',
-    report: 'Offener Schlagabtausch beim Tabellendritten JSG Heidelberg mit starken 29 Auswärtstoren unserer Mannschaft.'
-  },
-  {
-    id: 'past-4',
-    dateStr: 'So, 25.10.2026',
-    timeStr: 'Beendet (ST 4)',
-    homeTeam: 'JSG Ilvesheim/Ladenburg',
-    awayTeam: 'Saase3 Leutershausen Handball',
-    score: '24:30',
-    htScore: 'HZ 12:15',
-    isHome: true,
-    venue: 'Neckarhalle Ilvesheim',
-    resultType: 'loss',
-    status: 'completed',
-    report: 'Hinspiel-Duell gegen den Tabellenvierten aus Leutershausen, gegen den am 20.12.2026 nun das Rückspiel ansteht.'
-  },
-  {
-    id: 'past-3',
-    dateStr: 'So, 18.10.2026',
-    timeStr: '12:45 Uhr (ST 3)',
-    homeTeam: 'JSG Ilvesheim/Ladenburg',
-    awayTeam: 'SG Schwarzbachtal',
-    score: '27:18',
-    htScore: 'HZ 13:9',
-    isHome: true,
-    venue: 'Lobdengauhalle Ladenburg',
-    resultType: 'win',
-    status: 'completed',
-    report: 'Souveräner Start-Ziel-Heimsieg (+9 Tore) in der Lobdengauhalle Ladenburg! Sprung auf Tabellenplatz 4.'
-  },
-  {
-    id: 'past-2',
-    dateStr: 'So, 04.10.2026',
-    timeStr: 'Beendet (ST 2)',
-    homeTeam: 'JSG Ilvesheim/Ladenburg',
-    awayTeam: 'HSG St. Leon/Reilingen',
-    score: '21:32',
-    htScore: 'HZ 10:16',
-    isHome: true,
-    venue: 'Neckarhalle Ilvesheim',
-    resultType: 'loss',
-    status: 'completed',
-    report: 'Erstes Heimspiel der Saison gegen das Top-Team der Liga aus St. Leon/Reilingen.'
-  },
-  {
-    id: 'past-1',
-    dateStr: 'Sa, 26.09.2026',
-    timeStr: 'Beendet (ST 1)',
-    homeTeam: 'HSG Weinheim/Oberflockenbach',
-    awayTeam: 'JSG Ilvesheim/Ladenburg',
-    score: '15:25',
-    htScore: 'HZ 7:12',
-    isHome: false,
-    venue: 'Dietrich-Bonhoeffer-Halle Weinheim',
-    resultType: 'win',
-    status: 'completed',
-    report: 'Traumstart in die Saison 2026/27! Nur 15 Gegentore zugelassen, +10-Auswärtssieg in Weinheim und direkt Platz 2 nach dem 1. Spieltag.'
-  }
-];
-
-// Detailed 11-Player Squad Statistics (Exact Sum = 252 Goals: 218 Field + 34 7m Goals out of 45 7m Attempts)
-const SQUAD_PLAYERS = [
-  {
-    id: 1,
-    name: 'Emma Wittmann',
-    initials: 'EW',
-    year: '2010',
-    position: 'Rückraum Mitte (RM)',
-    games: 10,
-    goals: 54,
-    fieldGoals: 38,
-    sevenMGoals: 16,
-    sevenMAttempts: 20,
-    yellowCards: 3,
-    twoMin: 4,
-    redCards: 0,
-  },
-  {
-    id: 2,
-    name: 'Lisa Wallner',
-    initials: 'LW',
-    year: '2010',
-    position: 'Rückraum Links (RL)',
-    games: 10,
-    goals: 43,
-    fieldGoals: 35,
-    sevenMGoals: 8,
-    sevenMAttempts: 11,
-    yellowCards: 4,
-    twoMin: 5,
-    redCards: 0,
-  },
-  {
-    id: 3,
-    name: 'Marie Heckendorf',
-    initials: 'MH',
-    year: '2010',
-    position: 'Rückraum Rechts (RR)',
-    games: 10,
-    goals: 36,
-    fieldGoals: 30,
-    sevenMGoals: 6,
-    sevenMAttempts: 8,
-    yellowCards: 2,
-    twoMin: 3,
-    redCards: 0,
-  },
-  {
-    id: 4,
-    name: 'Jonna Nies',
-    initials: 'JN',
-    year: '2011',
-    position: 'Linksaußen (LA)',
-    games: 10,
-    goals: 29,
-    fieldGoals: 26,
-    sevenMGoals: 3,
-    sevenMAttempts: 4,
-    yellowCards: 1,
-    twoMin: 2,
-    redCards: 0,
-  },
-  {
-    id: 5,
-    name: 'Ida de Feo',
-    initials: 'IF',
-    year: '2010',
-    position: 'Kreisläuferin (KM)',
-    games: 9,
-    goals: 24,
-    fieldGoals: 24,
-    sevenMGoals: 0,
-    sevenMAttempts: 0,
-    yellowCards: 4,
-    twoMin: 6,
-    redCards: 0,
-  },
-  {
-    id: 6,
-    name: 'Leni Frank',
-    initials: 'LF',
-    year: '2011',
-    position: 'Rechtsaußen (RA)',
-    games: 10,
-    goals: 21,
-    fieldGoals: 20,
-    sevenMGoals: 1,
-    sevenMAttempts: 2,
-    yellowCards: 1,
-    twoMin: 1,
-    redCards: 0,
-  },
-  {
-    id: 7,
-    name: 'Elisa Schmidt',
-    initials: 'ES',
-    year: '2010',
-    position: 'Rückraum / Außen',
-    games: 9,
-    goals: 17,
-    fieldGoals: 17,
-    sevenMGoals: 0,
-    sevenMAttempts: 0,
-    yellowCards: 2,
-    twoMin: 2,
-    redCards: 0,
-  },
-  {
-    id: 8,
-    name: 'Johanna Oellien',
-    initials: 'JO',
-    year: '2011',
-    position: 'Kreis / Rückraum',
-    games: 10,
-    goals: 13,
-    fieldGoals: 13,
-    sevenMGoals: 0,
-    sevenMAttempts: 0,
-    yellowCards: 2,
-    twoMin: 3,
-    redCards: 0,
-  },
-  {
-    id: 9,
-    name: 'Estelle Meister',
-    initials: 'EM',
-    year: '2011',
-    position: 'Außen / Rückraum',
-    games: 8,
-    goals: 9,
-    fieldGoals: 9,
-    sevenMGoals: 0,
-    sevenMAttempts: 0,
-    yellowCards: 1,
-    twoMin: 1,
-    redCards: 0,
-  },
-  {
-    id: 10,
-    name: 'Anna-Lena Schäfer',
-    initials: 'AS',
-    year: '2010',
-    position: 'Allround / Abwehr',
-    games: 9,
-    goals: 6,
-    fieldGoals: 6,
-    sevenMGoals: 0,
-    sevenMAttempts: 0,
-    yellowCards: 2,
-    twoMin: 2,
-    redCards: 0,
-  },
-  {
-    id: 11,
-    name: 'Dana Abels',
-    initials: 'DA',
-    year: '2010',
-    position: 'Torhüterin (TW)',
-    games: 10,
-    goals: 0,
-    fieldGoals: 0,
-    sevenMGoals: 0,
-    sevenMAttempts: 0,
-    yellowCards: 0,
-    twoMin: 0,
-    redCards: 0,
-    gkSevenMSaved: 11,
-    gkSevenMFaced: 38,
-  },
-];
-
-const SPECIAL_STATS = {
-  teamSevenMScored: 34,
-  teamSevenMAttempts: 45,
-  gkSevenMSaved: 11,
-  gkSevenMFaced: 38,
-  leagueAvgTwoMinPerGame: 3.4,
-  leagueAvgYellowPerGame: 2.5,
-  leagueAvgSevenMPct: 71.2,
-};
-
-const TRAINING_SCHEDULE = [
-  {
-    day: 'Mittwoch',
-    time: '18:30 – 20:00 Uhr',
-    venue: 'Neckarhalle Ilvesheim',
-    address: 'Schloßstraße / Kanalstraße, 68549 Ilvesheim',
-    clubHost: 'SpVgg Ilvesheim',
-    mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Neckarhalle+Ilvesheim'
-  },
-  {
-    day: 'Donnerstag',
-    time: '18:45 – 20:15 Uhr',
-    venue: 'Lobdengauhalle Ladenburg',
-    address: 'Realschulstraße, 68526 Ladenburg',
-    clubHost: 'LSV Ladenburg',
-    mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Lobdengauhalle+Ladenburg'
-  }
-];
-
-const PUBLIC_SOURCES = [
-  {
-    title: 'SpVgg Ilvesheim Handball – wB-Jugend',
-    subtitle: 'Offizielle Mannschaftsseite, Kader & Trainingszeiten in Ilvesheim',
-    url: 'https://www.handball-ilvesheim.de/mannschaften/wb-jugend/',
-    badge: 'Stammverein'
-  },
-  {
-    title: 'LSV Ladenburg Handball – wB-Jugend',
-    subtitle: 'Offizielle Teamseite der Spielgemeinschaft beim LSV Ladenburg',
-    url: 'https://handball-ladenburg.de/teams/jugend_wb/',
-    badge: 'Stammverein'
-  },
-  {
-    title: 'LSV Ladenburg – Spielberichte & News-Blog',
-    subtitle: 'Aktuelle Wochenend-Berichte aller JSG-Jugendmannschaften',
-    url: 'https://handball-ladenburg.de/blog/',
-    badge: 'Spielberichte'
-  },
-  {
-    title: 'Handball.net / Handball4all Baden-Württemberg',
-    subtitle: 'Offizielles Liga-Portal: Rhein-Neckar Bezirksoberliga wJB 2026/27',
-    url: 'https://www.handball.net/',
-    badge: 'Verband / Tabelle'
-  }
-];
-
-// --- HELPER: GEMINI API WITH EXPONENTIAL BACKOFF & GOOGLE SEARCH GROUNDING ---
-
-async function fetchGeminiWithSearch(userQuery, systemPrompt) {
-  const apiKey = "";
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-
-  const payload = {
-    contents: [{ parts: [{ text: userQuery }] }],
-    tools: [{ google_search: {} }],
-    systemInstruction: {
-      parts: [{ text: systemPrompt }]
-    }
-  };
-
-  const delays = [1000, 2000, 4000];
-  let lastError = null;
-
-  for (let attempt = 0; attempt <= delays.length; attempt++) {
-    try {
-      const response = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP Status ${response.status}`);
-      }
-
-      const result = await response.json();
-      const candidate = result.candidates?.[0];
-
-      if (candidate && candidate.content?.parts?.[0]?.text) {
-        const text = candidate.content.parts[0].text;
-        let sources = [];
-        const groundingMetadata = candidate.groundingMetadata;
-        if (groundingMetadata && groundingMetadata.groundingAttributions) {
-          sources = groundingMetadata.groundingAttributions
-            .map(attr => ({
-              uri: attr.web?.uri,
-              title: attr.web?.title
-            }))
-            .filter(s => s.uri && s.title);
-        } else if (groundingMetadata && groundingMetadata.groundingChunks) {
-          sources = groundingMetadata.groundingChunks
-            .map(chunk => ({
-              uri: chunk.web?.uri,
-              title: chunk.web?.title
-            }))
-            .filter(s => s.uri && s.title);
-        }
-
-        const uniqueSources = Array.from(new Map(sources.map(s => [s.uri, s])).values());
-        return { text, sources: uniqueSources };
-      } else {
-        throw new Error('Keine Textantwort vom KI-Modell erhalten.');
-      }
-    } catch (err) {
-      lastError = err;
-      if (attempt < delays.length) {
-        await new Promise(res => setTimeout(res, delays[attempt]));
-      }
-    }
-  }
-
-  throw lastError || new Error('Verbindung zur Live-Suche fehlgeschlagen.');
-}
 
 // --- SMALL UI HELPERS ---
 
@@ -890,15 +131,10 @@ export default function App() {
 
   // Live Sync & AI Assistant states
   const [isSyncing, setIsSyncing] = useState(false);
-  const [lastSyncTime, setLastSyncTime] = useState('15.12.2026, 22:35 Uhr (Verifizierter Stand)');
+  const [lastSyncTime, setLastSyncTime] = useState('15.12.2026 (Datenstand, lokal berechnet)');
   const [liveReport, setLiveReport] = useState({
-    text: `**Aktueller Liga-Status (15. Dezember 2026):**\nDie weibliche B-Jugend der **JSG Ilvesheim/Ladenburg** belegt in der **Rhein-Neckar Bezirksoberliga (Saison 2026/27)** nach 10 absolvierten Spielen den **6. Tabellenplatz** mit **8:12 Punkten** (4 Siege, 6 Niederlagen) und **252:264 Toren** (-12).\n\n• **Letztes Ergebnis (ST 10):** Am Sonntag, 13.12.2026 unterlag die JSG auswärts beim ungeschlagenen Spitzenreiter HSG St. Leon/Reilingen (20:0 Pkt.) im Sportzentrum Harres mit 34:23.\n• **Relative Spielstärke (Power-Index):** Durch den deutlichen +12-Heimsieg gegen WaSa (28:16) und das Auswärtsspiel beim Tabellenführer (#1) liegt der gegnergewichtete Power-Index aktuell stabil bei **56,3 / 100** (über Ligaschnitt 50)!\n• **Nächster Anpfiff (ST 11):** Sonntag, 20.12.2026 um 16:00 Uhr auswärts bei Saase3 Leutershausen Handball (Platz 4, Heinrich-Beck-Halle).`,
-    sources: [
-      { title: 'handball-ilvesheim.de – wB-Jugend', uri: 'https://www.handball-ilvesheim.de/mannschaften/wb-jugend/' },
-      { title: 'handball-ladenburg.de – wB-Jugend', uri: 'https://handball-ladenburg.de/teams/jugend_wb/' },
-      { title: 'handball.net – Bezirksoberliga Rhein-Neckar', uri: 'https://www.handball.net/' }
-    ],
-    error: null
+    text: buildStatusReport(),
+    sources: buildStatusSources(),
   });
 
   // Custom AI Question Chat State
@@ -907,7 +143,7 @@ export default function App() {
   const [chatHistory, setChatHistory] = useState([
     {
       role: 'assistant',
-      text: 'Hallo! Ich bin der digitale JSG Team-Assistent für die weibliche B-Jugend Ilvesheim/Ladenburg. Frag mich gerne nach aktuellen Statistiken, Torschützinnen, Ergebnissen, Hallenadressen oder starte eine Live-Websuche!',
+      text: 'Hallo! Ich beantworte Fragen zur weiblichen B-Jugend der JSG Ilvesheim/Ladenburg direkt aus den hinterlegten Saisondaten – ohne externe Dienste. Frag mich nach Tabelle, Torschützinnen, Form, Siebenmetern, Trainingszeiten oder dem nächsten Spiel.',
       sources: []
     }
   ]);
@@ -1403,91 +639,40 @@ export default function App() {
     }));
   };
 
-  // Trigger Live Web Search Synchronization
-  const handleLiveSync = async () => {
+  // Berechnet den Statusbericht lokal aus dem Datenmodell (kein Netzwerk, kein API-Key).
+  const handleLiveSync = () => {
     if (isSyncing) return;
     setIsSyncing(true);
-    setLiveReport(prev => ({ ...prev, error: null }));
 
-    const systemPrompt = `Du bist ein präziser deutscher Handball-Datenanalyst für die Jugendspielgemeinschaft JSG Ilvesheim/Ladenburg (SpVgg Ilvesheim & LSV Ladenburg), speziell für die weibliche B-Jugend (wJB, Jahrgang 2010/2011) in der Rhein-Neckar Bezirksoberliga.
-Recherchiere mit Google Search nach den aktuellsten öffentlich verfügbaren Informationen auf handball-ilvesheim.de, handball-ladenburg.de, handball.net, Handball4all sowie gegnerischen Vereinsseiten (z.B. Saase3 Leutershausen, TV Brühl, JSG St. Leon/Reilingen, SG Schwarzbachtal).
-Fasse kompakt und übersichtlich auf Deutsch zusammen:
-1. Aktueller Tabellenstand & Punkte der JSG Ilvesheim/Ladenburg wB-Jugend
-2. Zuletzt gespielte Partien & Ergebnisse / Spielberichte / Torschützinnen
-3. Nächste anstehende Spiele & Termine
-4. Eventuelle Neuigkeiten zum Kader oder Trainingsbetrieb.
-Nutze klare Aufzählungspunkte. Erfinde keine Ergebnisse.`;
-
-    const userQuery = `Suche aktuelle Ergebnisse, Tabelle, Statistiken, Spielplan und Spielberichte für "JSG Ilvesheim/Ladenburg" "weibliche B-Jugend" OR "wB-Jugend" Rhein-Neckar Bezirksoberliga handball-ilvesheim.de handball-ladenburg.de handball.net.`;
-
-    try {
-      const { text, sources } = await fetchGeminiWithSearch(userQuery, systemPrompt);
+    window.setTimeout(() => {
       const nowStr = new Date().toLocaleString('de-DE', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit'
-      }) + ' Uhr (Live-Websuche)';
+      }) + ' Uhr (lokal berechnet)';
 
       setLastSyncTime(nowStr);
-      setLiveReport({
-        text,
-        sources: sources.length > 0 ? sources : liveReport.sources,
-        error: null
-      });
-    } catch (error) {
-      setLiveReport(prev => ({
-        ...prev,
-        error: 'Die Live-Websuche konnte momentan nicht abgeschlossen werden. Die verifizierten Dashboard-Daten bleiben vollständig aktiv.'
-      }));
-    } finally {
+      setLiveReport({ text: buildStatusReport(), sources: buildStatusSources() });
       setIsSyncing(false);
-    }
+    }, 350);
   };
 
-  // Handle Assistant Questions with Grounded Search
-  const handleAskAssistant = async (customPrompt) => {
+  // Beantwortet Fragen rein lokal aus dem Datenmodell.
+  const handleAskAssistant = (customPrompt) => {
     const queryText = (customPrompt || questionInput).trim();
     if (!queryText || isAsking) return;
 
     if (!customPrompt) setQuestionInput('');
+    setIsAsking(true);
     setChatHistory(prev => [...prev, { role: 'user', text: queryText }]);
-    const contextData = `Verifizierter Basis-Kontext im Dashboard (Stand 15. Dez. 2026, Saison 2026/27):
-- Team: JSG Ilvesheim/Ladenburg weibliche B-Jugend (Jahrgang 2010/2011)
-- Liga: Rhein-Neckar weibliche B-Jugend Bezirksoberliga (10er-Liga)
-- Trainerinnen: Lea Paeschke & Chiara Wittmann
-- Kader (11): Emma Wittmann (54 Tore), Lisa Wallner (43), Marie Heckendorf (36), Jonna Nies (29), Ida de Feo (24), Leni Frank (21), Elisa Schmidt (17), Johanna Oellien (13), Estelle Meister (9), Anna-Lena Schäfer (6), Dana Abels (TW, 11 gehaltene 7m).
-- Tabelle: Platz 6 von 10 (10 Spiele: 4 Siege, 0 Remis, 6 Niederlagen, 252:264 Tore, -12 Diff, 8:12 Punkte, Ø 25,2 Tore/Spiel, 7m-Quote 75,6%).
-- Tabellenplatz-Verlauf ST 1 bis ST 10: Platz 2 -> 5 -> 4 -> 5 -> 6 -> 7 -> 6 -> 7 -> 6 -> 6.
-- Relative Spielstärke (Power-Index aus letzten 2 Spielen + Gegner-Tabellenposition): Aktuell 56,3 / 100 an ST 10 (über Ligaschnitt 50).
-- Liga-Spitze: 1. HSG St. Leon/Reilingen (20:0), 2. Rhein-Neckar Löwen (16:4), 3. JSG Heidelberg (14:6), 4. Saase3 Leutershausen (12:8), 5. TV Brühl (10:10), 6. JSG Ilvesheim/Ladenburg (8:12).
-- Nächstes Spiel (ST 11): So, 20.12.2026, 16:00 Uhr Auswärts bei Saase3 Leutershausen Handball (Platz 4, 12:8 Pkt, Heinrich-Beck-Halle).
-- Training: Mi 18:30-20:00 Neckarhalle Ilvesheim, Do 18:45-20:15 Lobdengauhalle Ladenburg.`;
 
-    const systemPrompt = `Du bist der hilfreiche, sportliche KI-Team-Assistent für das Dashboard der weiblichen B-Jugend der JSG Ilvesheim/Ladenburg.
-Nutze sowohl die Google-Suche für topaktuelle Web-Infos als auch folgenden verifizierten Team-Kontext:
-${contextData}
-Antworte präzise, freundlich und übersichtlich auf Deutsch.`;
-
-    try {
-      const { text, sources } = await fetchGeminiWithSearch(queryText, systemPrompt);
-      setChatHistory(prev => [
-        ...prev,
-        { role: 'assistant', text, sources }
-      ]);
-    } catch (err) {
-      setChatHistory(prev => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: 'Entschuldigung, die Live-Abfrage war kurzzeitig nicht erreichbar. Laut unseren verifizierten Dashboard-Daten steht die JSG Ilvesheim/Ladenburg aktuell auf Platz 6 (8:12 Punkte, 252:264 Tore, Ø 25,2 Tore/Spiel), und das nächste Auswärtsspiel findet am Sonntag, 20.12.2026 um 16:00 Uhr bei Saase3 Leutershausen statt.',
-          sources: []
-        }
-      ]);
-    } finally {
+    window.setTimeout(() => {
+      const { text, sources } = answerQuestion(queryText);
+      setChatHistory(prev => [...prev, { role: 'assistant', text, sources }]);
       setIsAsking(false);
-    }
+    }, 250);
   };
 
   // Simple Markdown bold/bullet renderer for clean UI
@@ -1777,7 +962,7 @@ Antworte präzise, freundlich und übersichtlich auf Deutsch.`;
                     className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 active:scale-[0.99] shadow-md shadow-red-600/20 disabled:opacity-60 transition cursor-pointer"
                   >
                     <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-                    <span>{isSyncing ? 'KI-Websuche läuft...' : 'Jetzt live aktualisieren (KI-Websuche)'}</span>
+                    <span>{isSyncing ? 'Status wird berechnet...' : 'Status neu berechnen'}</span>
                   </button>
 
                   <button
@@ -1820,16 +1005,6 @@ Antworte präzise, freundlich und übersichtlich auf Deutsch.`;
             </nav>
           </div>
         </header>
-
-        {/* Live Sync Notification Banner if error */}
-        {liveReport.error && (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
-            <div className="flex items-center gap-3 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 text-sm">
-              <AlertCircle className="w-5 h-5 flex-shrink-0 text-amber-500" />
-              <span>{liveReport.error}</span>
-            </div>
-          </div>
-        )}
 
         {/* MAIN CONTENT CONTAINER */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -4135,11 +3310,11 @@ Antworte präzise, freundlich und übersichtlich auf Deutsch.`;
                         <div className="flex items-center gap-2">
                           <Sparkles className="w-5 h-5 text-red-600" />
                           <h2 className="text-lg sm:text-xl font-extrabold">
-                            KI-Live-Recherche & Newsfeed
+                            Live-Status & Datenabgleich
                           </h2>
                         </div>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          Durchsucht Vereinsseiten & Verbandstabellen in Echtzeit per Google Search Grounding
+                          Berechnet Tabellenstand, Form und nächstes Spiel direkt aus dem Datenmodell – ohne externe Dienste
                         </p>
                       </div>
 
@@ -4149,7 +3324,7 @@ Antworte präzise, freundlich und übersichtlich auf Deutsch.`;
                         className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-500 disabled:opacity-60 transition shadow cursor-pointer self-start sm:self-auto"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                        <span>{isSyncing ? 'Suche läuft...' : 'Live-Daten aktualisieren'}</span>
+                        <span>{isSyncing ? 'Wird berechnet...' : 'Status neu berechnen'}</span>
                       </button>
                     </div>
 
@@ -4158,9 +3333,9 @@ Antworte präzise, freundlich und übersichtlich auf Deutsch.`;
                       {isSyncing ? (
                         <div className="py-8 flex flex-col items-center justify-center text-center space-y-3">
                           <RefreshCw className="w-8 h-8 text-red-600 animate-spin" />
-                          <div className="font-bold">Live-Websuche aktiv...</div>
+                          <div className="font-bold">Status wird berechnet...</div>
                           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
-                            Prüfe aktuelle Spielberichte auf handball-ilvesheim.de, handball-ladenburg.de sowie Tabellenstände der Bezirksoberliga Rhein-Neckar...
+                            Werte Tabellenstand, Torbilanz, Form und den nächsten Spieltag aus den hinterlegten Saisondaten aus...
                           </p>
                         </div>
                       ) : (
@@ -4172,7 +3347,7 @@ Antworte präzise, freundlich und übersichtlich auf Deutsch.`;
                     {liveReport.sources && liveReport.sources.length > 0 && (
                       <div className="mt-4">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-2">
-                          Verifizierte Web-Quellen dieser Zusammenfassung:
+                          Offizielle Quellen zum Nachlesen:
                         </span>
                         <div className="flex flex-wrap gap-2">
                           {liveReport.sources.map((src, idx) => (
@@ -4195,7 +3370,7 @@ Antworte präzise, freundlich und übersichtlich auf Deutsch.`;
 
                   <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
                     <span>Stand: {lastSyncTime}</span>
-                    <span>Modell: Gemini Live Search Grounding</span>
+                    <span>Berechnung: lokale Datenbasis, ohne API-Key</span>
                   </div>
                 </div>
 
@@ -4214,9 +3389,9 @@ Antworte präzise, freundlich und übersichtlich auf Deutsch.`;
                   {/* Quick Prompt Chips */}
                   <div className="py-2.5 flex flex-wrap gap-1.5 border-b border-slate-100 dark:border-slate-800">
                     {[
-                      'Wie hat sich unsere Relative Spielstärke entwickelt?',
-                      'Wie verlief die Tabellenposition von ST 1 bis ST 10?',
-                      'Wie stehen die Chancen gegen Saase3 Leutershausen?',
+                      'Wie ist unsere Form und Relative Spielstärke?',
+                      'Wer sind unsere Top-Torschützinnen?',
+                      'Wann ist das nächste Spiel und wo?',
                     ].map((preset, idx) => (
                       <button
                         key={idx}
@@ -4267,7 +3442,7 @@ Antworte präzise, freundlich und übersichtlich auf Deutsch.`;
                     {isAsking && (
                       <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 pl-2">
                         <RefreshCw className="w-3.5 h-3.5 animate-spin text-red-600" />
-                        <span>JSG-Assistent recherchiert...</span>
+                        <span>Antwort wird aus den Saisondaten berechnet...</span>
                       </div>
                     )}
                   </div>
