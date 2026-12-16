@@ -1,21 +1,21 @@
-name: Publish site to docs/
+name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: pages-docs
+  group: pages
   cancel-in-progress: true
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,22 +29,20 @@ jobs:
 
       - run: npm run build
 
-      - name: Copy build output to docs/
-        run: |
-          rm -rf docs
-          mkdir -p docs
-          cp -r dist/. docs/
-          # Skip Jekyll processing so files are served verbatim.
-          touch docs/.nojekyll
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
-      - name: Commit and push docs/
-        run: |
-          if [ -z "$(git status --porcelain -- docs)" ]; then
-            echo "docs/ ist unverändert"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A docs
-          git commit -m "Update Pages build (docs/)"
-          git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
