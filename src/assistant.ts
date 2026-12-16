@@ -1,7 +1,7 @@
 // Lokale Auswertung der JSG-Daten: Statusbericht und regelbasierter Team-Assistent.
 // Es werden keine externen Dienste, Schlüssel oder Netzwerkzugriffe benötigt.
 
-import { SQUAD_PLAYERS, SPECIAL_STATS, TRAINING_SCHEDULE, PUBLIC_SOURCES } from './data';
+import { TRAINING_SCHEDULE, PUBLIC_SOURCES } from './data';
 import { buildTeamProfile } from './teamData';
 
 // Der Bericht und die Antworten der wB-Jugend nutzen jetzt dieselbe Datenbasis
@@ -10,6 +10,8 @@ const WB_PROFILE = buildTeamProfile('wB');
 const INITIAL_STANDINGS = WB_PROFILE.standings;
 const SEASON_GAME_LOG = WB_PROFILE.gameLog;
 const INITIAL_MATCHES = WB_PROFILE.matches;
+// Kaderdaten kommen aus den offiziellen Spielberichten (scripts/report-parser.mjs)
+const SQUAD_PLAYERS = WB_PROFILE.squad;
 
 export type Source = { title: string; uri: string };
 export type Answer = { text: string; sources: Source[] };
@@ -145,12 +147,13 @@ Frag mich zum Beispiel nach:
   }
 
   if (has(q, '7m', '7-meter', 'siebenmeter', 'strafwurf', 'torwart', 'torhüter', 'tw ')) {
-    const pct = (SPECIAL_STATS.teamSevenMScored / SPECIAL_STATS.teamSevenMAttempts) * 100;
-    const gkPct = (SPECIAL_STATS.gkSevenMSaved / SPECIAL_STATS.gkSevenMFaced) * 100;
+    const smGoals = sum(SQUAD_PLAYERS.map((p) => p.sevenMGoals));
+    const smAtt = sum(SQUAD_PLAYERS.map((p) => p.sevenMAttempts));
+    const pct = smAtt > 0 ? (smGoals / smAtt) * 100 : 0;
     return {
-      text: `**Siebenmeter & Torhüterin:**
-• Angriff: **${SPECIAL_STATS.teamSevenMScored}/${SPECIAL_STATS.teamSevenMAttempts}** verwandelt (**${de(pct)} %**), Ligaschnitt ${de(SPECIAL_STATS.leagueAvgSevenMPct)} % – also ${de(pct - SPECIAL_STATS.leagueAvgSevenMPct)} Prozentpunkte darüber.
-• Tor: **${SPECIAL_STATS.gkSevenMSaved}/${SPECIAL_STATS.gkSevenMFaced}** Strafwürfe gehalten (**${de(gkPct)} %**).`,
+      text: `**Siebenmeter (Saison, aus den offiziellen Spielberichten):**
+• Angriff: **${smGoals}/${smAtt}** verwandelt (**${de(pct)} %**).
+• Gehaltene 7-Meter der Torhüterinnen werden in den Spielberichten nicht ausgewiesen.`,
       sources,
     };
   }
@@ -239,10 +242,9 @@ Form: ${JSG.form.join(' – ')}`,
     return {
       text: `**Disziplin (Saison 2026/27):**
 • Gelbe Karten: **${d.yellow}** (Ø ${de(d.yellow / t.played)} / Spiel)
-• Zeitstrafen: **${d.twoMin}** (Ø ${de(d.twoMin / t.played)} / Spiel, Ligaschnitt ${de(SPECIAL_STATS.leagueAvgTwoMinPerGame)})
+• Zeitstrafen: **${d.twoMin}** (Ø ${de(d.twoMin / t.played)} / Spiel)
 • Rote Karten: **${d.red}**
-
-Damit liegt die JSG unter dem Ligadurchschnitt bei Zeitstrafen.`,
+`,
       sources,
     };
   }

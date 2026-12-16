@@ -64,7 +64,7 @@ import {
   Cell
 } from 'recharts';
 
-import { SQUAD_PLAYERS, SPECIAL_STATS, TRAINING_SCHEDULE, PUBLIC_SOURCES } from './data';
+import { TRAINING_SCHEDULE, PUBLIC_SOURCES } from './data';
 import {
   TEAM_OPTIONS,
   DEFAULT_TEAM_KEY,
@@ -500,9 +500,10 @@ export default function App() {
     ];
   }, [scopedMetrics]);
 
-  // Sorted & Filtered Players for Stats Table
+  // Sorted & Filtered Players for Stats Table (Kaderdaten je Mannschaft aus den Spielberichten)
+  const squad = team.squad;
   const sortedPlayers = useMemo(() => {
-    let list = SQUAD_PLAYERS.map(p => ({
+    let list = squad.map(p => ({
       ...p,
       avgGoals: p.games > 0 ? p.goals / p.games : 0,
       sevenMPct: p.sevenMAttempts > 0 ? (p.sevenMGoals / p.sevenMAttempts) * 100 : 0,
@@ -527,27 +528,37 @@ export default function App() {
     });
 
     return list;
-  }, [playerSearch, playerSort]);
+  }, [playerSearch, playerSort, squad]);
 
   const topScorers = useMemo(() => {
-    return [...SQUAD_PLAYERS]
+    return [...squad]
       .filter(p => p.goals > 0)
       .sort((a, b) => b.goals - a.goals);
-  }, []);
+  }, [squad]);
 
   // Discipline Totals
   const disciplineTotals = useMemo(() => {
-    const yellow = SQUAD_PLAYERS.reduce((s, p) => s + p.yellowCards, 0);
-    const twoMin = SQUAD_PLAYERS.reduce((s, p) => s + p.twoMin, 0);
-    const red = SQUAD_PLAYERS.reduce((s, p) => s + p.redCards, 0);
+    const yellow = squad.reduce((s, p) => s + p.yellowCards, 0);
+    const twoMin = squad.reduce((s, p) => s + p.twoMin, 0);
+    const red = squad.reduce((s, p) => s + p.redCards, 0);
+    const played = Math.max(jsgRow.played, 1);
     return {
       yellow,
       twoMin,
       red,
-      twoMinPerGame: (twoMin / 10).toFixed(1),
-      yellowPerGame: (yellow / 10).toFixed(1),
+      twoMinPerGame: (twoMin / played).toFixed(1).replace('.', ','),
+      yellowPerGame: (yellow / played).toFixed(1).replace('.', ','),
     };
-  }, []);
+  }, [squad, jsgRow.played]);
+
+  // 7m-Teamwerte aus den Spielberichten
+  const sevenMStats = useMemo(() => {
+    const goals = squad.reduce((s, p) => s + p.sevenMGoals, 0);
+    const attempts = squad.reduce((s, p) => s + p.sevenMAttempts, 0);
+    const pct = attempts > 0 ? (goals / attempts) * 100 : 0;
+    const topShooter = [...squad].filter(p => p.sevenMAttempts > 0).sort((a, b) => b.sevenMGoals - a.sevenMGoals)[0];
+    return { goals, attempts, pct, topShooter };
+  }, [squad]);
 
   // Dynamic Standings Table based on Total / Home / Away Switch
   const dynamicStandings = useMemo(() => {
@@ -2567,7 +2578,7 @@ export default function App() {
                       )}
                     </div>
                     <span className="px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                      +4,4% über Liga-Ø
+                      {fmt1(sevenMStats.pct)}% verwandelt
                     </span>
                   </div>
 
@@ -2578,36 +2589,26 @@ export default function App() {
                         Angriff: Verwandelte 7-Meter
                       </span>
                       <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
-                        75,6% (34 / 45)
+                        {fmt1(sevenMStats.pct)}% ({sevenMStats.goals} / {sevenMStats.attempts})
                       </span>
                     </div>
                     <div className="h-3.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">
-                      <div style={{ width: '75.6%' }} className="bg-emerald-500 h-full" title="34 Treffer" />
-                      <div style={{ width: '24.4%' }} className="bg-rose-500/80 h-full" title="11 Fehlwürfe" />
+                      <div style={{ width: `${sevenMStats.pct}%` }} className="bg-emerald-500 h-full" title={`${sevenMStats.goals} Treffer`} />
+                      <div style={{ width: `${100 - sevenMStats.pct}%` }} className="bg-rose-500/80 h-full" title={`${sevenMStats.attempts - sevenMStats.goals} Fehlwürfe`} />
                     </div>
                     <div className="flex justify-between text-[11px] text-slate-500 mt-1.5">
-                      <span>34 verwandelt • 11 verworfen</span>
-                      <span>Top-Schützin: Emma Wittmann (16/20 • 80%)</span>
+                      <span>{sevenMStats.goals} verwandelt • {sevenMStats.attempts - sevenMStats.goals} verworfen</span>
+                      <span>
+                        {sevenMStats.topShooter
+                          ? `Top-7m: ${sevenMStats.topShooter.name} (${sevenMStats.topShooter.sevenMGoals}/${sevenMStats.topShooter.sevenMAttempts} • ${fmt1(sevenMStats.topShooter.sevenMGoals / Math.max(sevenMStats.topShooter.sevenMAttempts, 1) * 100)}%)`
+                          : '–'}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Goalkeeper 7m Saves */}
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
-                        Torwart: Gehaltene 7-Meter (Dana Abels)
-                      </span>
-                      <span className="text-lg font-black text-blue-700 dark:text-blue-400">
-                        28,9% (11 / 38)
-                      </span>
-                    </div>
-                    <div className="h-3.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                      <div style={{ width: '28.9%' }} className="bg-blue-600 h-full rounded-full" />
-                    </div>
-                    <div className="flex justify-between text-[11px] text-slate-500 mt-1.5">
-                      <span>11 abgewehrte Strafwürfe bei 38 Versuchen</span>
-                      <span>Starker Rückhalt in engen Phasen</span>
-                    </div>
+                  {/* Torwart-Paraden stehen nicht in den Spielberichten */}
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-[11px] text-slate-500 dark:text-slate-400">
+                    Gehaltene 7-Meter der Torhüterinnen werden in den offiziellen Spielberichten nicht ausgewiesen.
                   </div>
                 </div>
 
@@ -2662,15 +2663,17 @@ export default function App() {
                     <div className="flex items-center justify-between font-semibold">
                       <span>JSG 2-Minuten-Strafen / Spiel:</span>
                       <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                        2,9 (5,8 Unterzahl-Minuten/Sp.)
+                        {disciplineTotals.twoMinPerGame} (ca. {fmt1(disciplineTotals.twoMinPerGame * 2)} Unterzahl-Min./Sp.)
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-slate-500">
-                      <span>Durchschnitt Bezirksoberliga:</span>
-                      <span>3,4 Zeitstrafen / Spiel (6,8 Min.)</span>
+                      <span>Gelbe Karten / Spiel:</span>
+                      <span>{disciplineTotals.yellowPerGame}</span>
                     </div>
                     <p className="text-[11px] text-slate-500 pt-1">
-                      Die JSG verteidigt diszipliniert, kommt komplett ohne Rote Karte aus und liegt deutlich unter dem Strafendurchschnitt der Liga.
+                      {disciplineTotals.red === 0
+                        ? `${team.shortName} kommt ohne Rote Karte / Disqualifikation aus.`
+                        : `Rote Karten/Disq.: ${disciplineTotals.red}.`}
                     </p>
                   </div>
                 </div>
@@ -3211,11 +3214,11 @@ export default function App() {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
                   <div>
                     <span className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
-                      Spielerinnen-Statistiken • 11er-Kader Saison 2026/27
+                      Kader-Statistiken • {squad.length} Spieler • {team.info.season}
                     </span>
                     <h2 className="text-xl font-extrabold flex items-center gap-2 mt-0.5">
                       <Users className="w-6 h-6 text-blue-700 dark:text-blue-400" />
-                      Kader, Torschützinnen & Disziplin-Tabelle
+                      {/Männlich|Herren/.test(team.info.category) ? 'Kader, Torschützen & Disziplin-Tabelle' : 'Kader, Torschützinnen & Disziplin-Tabelle'}
                     </h2>
                   </div>
 
@@ -3363,13 +3366,17 @@ export default function App() {
                     </tbody>
                     <tfoot>
                       <tr className="border-t-2 border-slate-200 dark:border-slate-800 font-extrabold bg-slate-50/90 dark:bg-slate-800/50 text-xs">
-                        <td className="py-3 px-2.5">Team-Gesamt (11 Spielerinnen)</td>
-                        <td className="py-3 px-2.5 hidden sm:table-cell">Saison 2026/27</td>
-                        <td className="py-3 px-2 text-center">10</td>
-                        <td className="py-3 px-2 text-center text-red-600 dark:text-red-400">252</td>
-                        <td className="py-3 px-2 text-center">218</td>
-                        <td className="py-3 px-2 text-center">34/45 (75,6%)</td>
-                        <td className="py-3 px-2 text-center">25,2</td>
+                        <td className="py-3 px-2.5">Team-Gesamt ({squad.length} Spielerinnen)</td>
+                        <td className="py-3 px-2.5 hidden sm:table-cell">{team.info.season}</td>
+                        <td className="py-3 px-2 text-center">{jsgRow.played}</td>
+                        <td className="py-3 px-2 text-center text-red-600 dark:text-red-400">{squad.reduce((a, p) => a + p.goals, 0)}</td>
+                        <td className="py-3 px-2 text-center">{squad.reduce((a, p) => a + p.fieldGoals, 0)}</td>
+                        <td className="py-3 px-2 text-center">
+                          {sevenMStats.goals}/{sevenMStats.attempts} ({fmt1(sevenMStats.pct)}%)
+                        </td>
+                        <td className="py-3 px-2 text-center">
+                          {fmt1(squad.reduce((a, p) => a + p.goals, 0) / Math.max(jsgRow.played, 1))}
+                        </td>
                         <td className="py-3 px-2 text-center">{disciplineTotals.yellow}</td>
                         <td className="py-3 px-2 text-center">{disciplineTotals.twoMin}</td>
                       </tr>

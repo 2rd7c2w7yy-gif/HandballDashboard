@@ -11,9 +11,10 @@
  *   cl      -> Liga-ID
  *   ca=1    -> komplette Saison statt nur der aktuellen Woche
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PDFParse } from 'pdf-parse';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -36,6 +37,8 @@ const JSG_TEAMS = [
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+import { fetchReportText, parseRoster, aggregateSquad, pickJsgSide } from './report-parser.mjs';
 
 async function fetchLeague(leagueId) {
   const url = `${API}?cmd=ps&og=${ORG_ID}&cl=${leagueId}&ca=1`;
@@ -97,21 +100,32 @@ function normalizeGame(g) {
 }
 
 async function main() {
+  // --squad-only: Ligen nicht neu laden (z. B. bei Rate-Limit), nur Spielberichte auswerten
+  const squadOnly = process.argv.includes('--squad-only');
+  let previous = null;
+  try {
+    if (existsSync(outFile)) previous = JSON.parse(readFileSync(outFile, 'utf8'));
+  } catch {
+    previous = null;
+  }
+
   const leagues = {};
   const teams = [];
 
   for (const team of JSG_TEAMS) {
     process.stdout.write(`Liga ${team.leagueId} (${team.name}) ... `);
+    const prevLeague = previous?.leagues?.[team.leagueId];
     try {
-      const payload = await fetchLeague(team.leagueId);
-      const content = payload.content ?? {};
-      const head = payload.head ?? {};
-      const rows = content.score ?? [];
-      const gameList = [...gamesOf(content.actualGames), ...gamesOf(content.futureGames)]
-        .map(normalizeGame)
-        .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.time.localeCompare(b.time));
-
-      const standings = rows.map((r) => ({
+      const payload = squadOnly ? null : await fetchLeague(team.leagueId);
+      let head, gameList, standings;
+      if (payload) {
+        const content = payload.content ?? {};
+        head = payload.head ?? {};
+        const rows = content.score ?? [];
+        gameList = [...gamesOf(content.actualGames), ...gamesOf(content.futureGames)]
+          .map(normalizeGame)
+          .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.time.localeCompare(b.time));
+        standings = rows.map((r) => ({
         rank: num(r.tabScore),
         teamId: String(r.tabTeamID ?? ''),
         team: (r.tabTeamname ?? '').trim(),
@@ -126,39 +140,74 @@ async function main() {
         ptsMinus: num(r.pointsMinus),
       }));
 
-      leagues[team.leagueId] = {
-        id: team.leagueId,
-        name: (head.name ?? '').trim() || null,
-        shortName: (head.sname ?? '').trim() || null,
-        district: (head.headline1 ?? '').trim() || null,
-        round: (head.headline2 ?? '').trim() || null,
-        updated: (head.actualized ?? '').trim() || null,
-        standings,
-        games: gameList,
-      };
+        leagues[team.leagueId] = {
+          id: team.leagueId,
+          name: (head.name ?? '').trim() || null,
+          shortName: (head.sname ?? '').trim() || null,
+          district: (head.headline1 ?? '').trim() || null,
+          round: (head.headline2 ?? '').trim() || null,
+          updated: (head.actualized ?? '').trim() || null,
+          standings,
+          games: gameList,
+        };
+      } else if (prevLeague) {
+        // API nicht erreichbar -> gespeicherten Snapshot behalten
+        head = { name: prevLeague.name, sname: prevLeague.shortName, headline1: prevLeague.district, headline2: prevLeague.round, actualized: prevLeague.updated };
+        gameList = prevLeague.games;
+        standings = prevLeague.standings;
+        leagues[team.leagueId] = prevLeague;
+      } else {
+        throw new Error('Liga-API nicht erreichbar und kein Snapshot vorhanden');
+      }
+
+      // Spielberichte der eigenen Spiele laden und zur Kaderstatistik aggregieren
+      const today = new Date().toISOString().slice(0, 10);
+      const jsgSide = pickJsgSide(gameList, team.name);
+      const reportGames = gameList.filter(
+        (g) => g.reportId !== '0' && g.date && g.date <= today && jsgSide && (g.home === jsgSide || g.guest === jsgSide)
+      );
+      const rosterEntries = [];
+      for (const g of reportGames) {
+        const text = await fetchReportText(g.reportId);
+        if (!text) continue;
+        const sideLabel = g.home === jsgSide ? 'Heim' : 'Gast';
+        rosterEntries.push(...parseRoster(text, sideLabel));
+        await sleep(150);
+      }
+      const squad = aggregateSquad(rosterEntries);
+      const squadGoals = squad.reduce((a, p) => a + p.goals, 0);
 
       teams.push({
         ...team,
         leagueName: (head.name ?? '').trim() || null,
         district: (head.headline1 ?? '').trim() || null,
         hasTable: standings.length > 0,
+        squad,
+        reportCount: reportGames.length,
+        squadGoalSum: squadGoals,
       });
 
-      console.log(`${standings.length} Teams, ${gameList.length} Spiele`);
+      console.log(
+        `${standings.length} Teams, ${gameList.length} Spiele, ${reportGames.length} Berichte -> ${squad.length} Spielerinnen (Tore gesamt ${squadGoals})`
+      );
     } catch (err) {
-      console.log(`FEHLER: ${err.message}`);
-      leagues[team.leagueId] = {
-        id: team.leagueId,
-        name: null,
-        shortName: null,
-        district: null,
-        round: null,
-        updated: null,
-        standings: [],
-        games: [],
-        error: String(err.message ?? err),
-      };
-      teams.push({ ...team, leagueName: null, district: null, hasTable: false });
+      console.log(`FEHLER: ${err.message} (behalte ggf. gespeicherten Stand)`);
+      const prevLeague = previous?.leagues?.[team.leagueId];
+      if (prevLeague) {
+        leagues[team.leagueId] = prevLeague;
+        teams.push({
+          ...team,
+          leagueName: prevLeague.name,
+          district: prevLeague.district,
+          hasTable: prevLeague.standings.length > 0,
+          squad: previous?.teams?.find((t) => t.key === team.key)?.squad ?? [],
+          reportCount: previous?.teams?.find((t) => t.key === team.key)?.reportCount ?? 0,
+          squadGoalSum: previous?.teams?.find((t) => t.key === team.key)?.squadGoalSum ?? 0,
+        });
+      } else {
+        leagues[team.leagueId] = { id: team.leagueId, name: null, shortName: null, district: null, round: null, updated: null, standings: [], games: [], error: String(err.message ?? err) };
+        teams.push({ ...team, leagueName: null, district: null, hasTable: false, squad: [], reportCount: 0, squadGoalSum: 0 });
+      }
     }
     await sleep(400);
   }

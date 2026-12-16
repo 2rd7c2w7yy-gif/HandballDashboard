@@ -56,6 +56,22 @@ type RawLeague = {
   error?: string;
 };
 
+export type SquadPlayer = {
+  id: number;
+  name: string;
+  initials: string;
+  year: string;
+  position: string;
+  games: number;
+  goals: number;
+  fieldGoals: number;
+  sevenMGoals: number;
+  sevenMAttempts: number;
+  yellowCards: number;
+  twoMin: number;
+  redCards: number;
+};
+
 type RawTeam = {
   key: string;
   name: string;
@@ -66,6 +82,9 @@ type RawTeam = {
   leagueName: string | null;
   district: string | null;
   hasTable: boolean;
+  squad?: SquadPlayer[];
+  reportCount?: number;
+  squadGoalSum?: number;
 };
 
 type Snapshot = {
@@ -168,6 +187,8 @@ export type TeamProfile = {
   };
   hasTable: boolean;
   hasSquad: boolean;
+  squad: SquadPlayer[];
+  reportCount: number;
   standings: StandingRow[];
   gameLog: GameLogEntry[];
   matches: MatchCard[];
@@ -179,7 +200,6 @@ const JSG_FULL_NAME = 'JSG Ilvesheim/Ladenburg';
 const CLUBS = 'Spielgemeinschaft SpVgg Ilvesheim & LSV Ladenburg';
 const FEDERATION = 'Handballverband Baden-Württemberg (HBW / Handball4all)';
 const COACHES_WB = ['Lea Paeschke', 'Chiara Wittmann'];
-const SQUAD_TEAM_KEY = 'wB';
 
 const MONTHS_DE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const WEEKDAYS_DE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -511,10 +531,12 @@ function buildProfile(team: RawTeam): TeamProfile {
       league: `${league.district ?? 'Rhein-Neckar'} – ${league.name ?? team.leagueName ?? 'Liga'}`,
       season: seasonFromRound(league.round),
       federation: FEDERATION,
-      coaches: team.key === SQUAD_TEAM_KEY ? COACHES_WB : [],
+      coaches: team.key === 'wB' ? COACHES_WB : [],
     },
     hasTable: standings.length > 0,
-    hasSquad: team.key === SQUAD_TEAM_KEY,
+    squad: team.squad ?? [],
+    reportCount: team.reportCount ?? 0,
+    hasSquad: (team.squad?.length ?? 0) > 0,
     standings,
     gameLog,
     matches: [...upcoming, ...completed],
