@@ -64,17 +64,17 @@ import {
   Cell
 } from 'recharts';
 
+import { SQUAD_PLAYERS, SPECIAL_STATS, TRAINING_SCHEDULE, PUBLIC_SOURCES } from './data';
 import {
-  INITIAL_TEAM_INFO,
-  INITIAL_STANDINGS,
-  SEASON_GAME_LOG,
-  INITIAL_MATCHES,
-  SQUAD_PLAYERS,
-  SPECIAL_STATS,
-  TRAINING_SCHEDULE,
-  PUBLIC_SOURCES,
-} from './data';
-import { buildStatusReport, buildStatusSources, answerQuestion } from './assistant';
+  TEAM_LIST,
+  DEFAULT_TEAM_KEY,
+  buildTeamProfile,
+  buildTeamAnswer,
+  teamStatusReport,
+  formatFetchedAt,
+  SNAPSHOT_INFO,
+} from './teamData';
+import { buildStatusSources, answerQuestion } from './assistant';
 
 
 // --- SMALL UI HELPERS ---
@@ -112,8 +112,12 @@ function FormBadges({ formArray }) {
 export default function App() {
   const [darkMode, setDarkMode] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
-  const [standings] = useState(INITIAL_STANDINGS);
-  const [matches] = useState(INITIAL_MATCHES);
+  // Aktive JSG-Mannschaft (Daten aus dem handball4all-Snapshot, siehe src/teamData.ts)
+  const [teamKey, setTeamKey] = useState(DEFAULT_TEAM_KEY);
+  const team = useMemo(() => buildTeamProfile(teamKey), [teamKey]);
+  const standings = team.standings;
+  const matches = team.matches;
+  const gameLog = team.gameLog;
   const [playerSearch, setPlayerSearch] = useState('');
   const [matchFilter, setMatchFilter] = useState('all'); // 'all' | 'upcoming' | 'completed'
   const [chartMetric, setChartMetric] = useState('diff'); // 'diff' | 'goalsFor' | 'goalsAgainst'
@@ -137,7 +141,7 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState('15.12.2026 (Datenstand, lokal berechnet)');
   const [liveReport, setLiveReport] = useState({
-    text: buildStatusReport(),
+    text: teamStatusReport(team),
     sources: buildStatusSources(),
   });
 
@@ -184,8 +188,18 @@ export default function App() {
 
   // --- DERIVED ANALYTICS & METRICS ---
 
-  const jsgRow = useMemo(() => standings.find(t => t.isJsg) || INITIAL_STANDINGS[5], [standings]);
-  const opponentRow = useMemo(() => standings.find(t => t.rank === 4) || INITIAL_STANDINGS[3], [standings]);
+  const EMPTY_ROW = useMemo(() => ({
+    rank: 0,
+    team: team.info.name,
+    played: 0, wins: 0, draws: 0, losses: 0,
+    goalsFor: 0, goalsAgainst: 0, diff: 0, ptsPlus: 0, ptsMinus: 0,
+    home: { played: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, ptsPlus: 0, ptsMinus: 0 },
+    away: { played: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, ptsPlus: 0, ptsMinus: 0 },
+    form: [], rankHistory: [], isJsg: true,
+  }), [team]);
+
+  const jsgRow = useMemo(() => standings.find(t => t.isJsg) || EMPTY_ROW, [standings, EMPTY_ROW]);
+  const opponentRow = useMemo(() => standings.find(t => t.rank === 4) || standings[3] || EMPTY_ROW, [standings, EMPTY_ROW]);
 
   // --- NEW DERIVED DATA 1: TABELLENPOSITION IM SAISONVERLAUF (ST 1 - 10) ---
   const rankTimelineData = useMemo(() => {
@@ -198,7 +212,7 @@ export default function App() {
       ? standings.find(t => t.team === compareOpponent)
       : null;
 
-    return SEASON_GAME_LOG.map((g, idx) => {
+    return gameLog.map((g, idx) => {
       const ptsWon = g.result === 'S' ? 2 : g.result === 'U' ? 1 : 0;
       const ptsLost = g.result === 'N' ? 2 : g.result === 'U' ? 1 : 0;
       cumPtsPlus += ptsWon;
@@ -206,7 +220,7 @@ export default function App() {
       cumGf += g.gf;
       cumGa += g.ga;
 
-      const prevRank = idx > 0 ? SEASON_GAME_LOG[idx - 1].jsgRankAfter : null;
+      const prevRank = idx > 0 ? gameLog[idx - 1].jsgRankAfter : null;
       // Positive rankDelta means moved UP in table (e.g. from 7 to 6 => +1)
       const rankDelta = prevRank !== null ? prevRank - g.jsgRankAfter : 0;
 
@@ -230,7 +244,7 @@ export default function App() {
         cumDiff: cumGf - cumGa,
       };
     });
-  }, [standings, compareOpponent]);
+  }, [standings, compareOpponent, gameLog]);
 
   // --- NEW DERIVED DATA 2: RELATIVE SPIELSTÄRKE (POWER-INDEX) IM ZEITVERLAUF (ST 1 - 10) ---
   // Combines the LAST TWO match results (S_{t-1}, S_t) and the relative table positions of those two opponents.
@@ -238,7 +252,7 @@ export default function App() {
     const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 
     // Step 1: Compute single-game opponent-adjusted performance score S_t for each matchday
-    const singleScores = SEASON_GAME_LOG.map(g => {
+    const singleScores = gameLog.map(g => {
       const goalDiff = g.gf - g.ga;
       const outcomeBonus = g.result === 'S' ? 8 : g.result === 'U' ? 0 : -8;
       // Opponent rank factor in 10-team league: #1 gives +20.25, #5/#6 ~0, #10 gives -20.25
@@ -332,7 +346,11 @@ export default function App() {
           : null,
       };
     });
-  }, [powerWeightMode]);
+  }, [powerWeightMode, gameLog]);
+
+  // Letzte beiden Spieltage für das dynamische Rechenbeispiel im Methodik-Kasten
+  const exCurr = relativeStrengthTimelineData[relativeStrengthTimelineData.length - 1];
+  const exPrev = relativeStrengthTimelineData[relativeStrengthTimelineData.length - 2];
 
   const latestPowerPoint = relativeStrengthTimelineData[relativeStrengthTimelineData.length - 1];
   const peakPowerPoint = useMemo(() => {
@@ -354,10 +372,10 @@ export default function App() {
 
   // Filtered Game Log for Stats Scope (Gesamt / Heim / Auswärts)
   const scopedGames = useMemo(() => {
-    if (statsScope === 'home') return SEASON_GAME_LOG.filter(g => g.isHome);
-    if (statsScope === 'away') return SEASON_GAME_LOG.filter(g => !g.isHome);
-    return SEASON_GAME_LOG;
-  }, [statsScope]);
+    if (statsScope === 'home') return gameLog.filter(g => g.isHome);
+    if (statsScope === 'away') return gameLog.filter(g => !g.isHome);
+    return gameLog;
+  }, [statsScope, gameLog]);
 
   const scopedMetrics = useMemo(() => {
     const count = scopedGames.length || 1;
@@ -646,6 +664,19 @@ export default function App() {
   };
 
   // Berechnet den Statusbericht lokal aus dem Datenmodell (kein Netzwerk, kein API-Key).
+  // Beim Wechsel der Mannschaft Statusbericht, Chat und Vergleich zurücksetzen.
+  useEffect(() => {
+    setLiveReport({ text: teamStatusReport(team), sources: buildStatusSources() });
+    setCompareOpponent(team.standings[3]?.team ?? 'none');
+    setChatHistory([
+      {
+        role: 'assistant',
+        text: `Hallo! Ich beantworte Fragen zur ${team.shortName} (${team.info.category}) direkt aus den hinterlegten Ligadaten – ohne externe Dienste. Frag mich nach Tabelle, Form, nächstem Spiel oder den letzten Ergebnissen.`,
+        sources: [],
+      },
+    ]);
+  }, [team]);
+
   const handleLiveSync = () => {
     if (isSyncing) return;
     setIsSyncing(true);
@@ -660,22 +691,22 @@ export default function App() {
       }) + ' Uhr (lokal berechnet)';
 
       setLastSyncTime(nowStr);
-      setLiveReport({ text: buildStatusReport(), sources: buildStatusSources() });
+      setLiveReport({ text: teamStatusReport(team), sources: buildStatusSources() });
       setIsSyncing(false);
     }, 350);
   };
 
   // Beantwortet Fragen rein lokal aus dem Datenmodell.
-  const handleAskAssistant = (customPrompt) => {
+  const handleAskAssistant = (customPrompt?: string) => {
     const queryText = (customPrompt || questionInput).trim();
     if (!queryText || isAsking) return;
 
     if (!customPrompt) setQuestionInput('');
     setIsAsking(true);
-    setChatHistory(prev => [...prev, { role: 'user', text: queryText }]);
+    setChatHistory(prev => [...prev, { role: 'user', text: queryText, sources: [] }]);
 
     window.setTimeout(() => {
-      const { text, sources } = answerQuestion(queryText);
+      const { text, sources } = team.hasSquad ? answerQuestion(queryText) : buildTeamAnswer(team, queryText);
       setChatHistory(prev => [...prev, { role: 'assistant', text, sources }]);
       setIsAsking(false);
     }, 250);
@@ -710,12 +741,23 @@ export default function App() {
 
   const navItems = [
     { id: 'overview', label: 'Übersicht', icon: Activity },
-    { id: 'analytics', label: 'Statistiken & Analyse', icon: BarChart3, badge: 'NEU' },
-    { id: 'standings', label: 'Tabelle & Liga', icon: Trophy },
+    ...(team.hasTable
+      ? [
+          { id: 'analytics', label: 'Statistiken & Analyse', icon: BarChart3, badge: 'NEU' as const },
+          { id: 'standings', label: 'Tabelle & Liga', icon: Trophy },
+        ]
+      : []),
     { id: 'schedule', label: 'Spielplan & Ergebnisse', icon: Calendar },
     { id: 'squad', label: 'Kader & Torschützinnen', icon: Users },
     { id: 'livesync', label: 'Live-Sync & Quellen', icon: Sparkles },
   ];
+
+  // Bei Mannschaften ohne Tabelle (z. B. E-Jugend) darf kein ausgeblendeter Tab aktiv bleiben.
+  useEffect(() => {
+    if (!team.hasTable && (activeTab === 'standings' || activeTab === 'analytics')) {
+      setActiveTab('schedule');
+    }
+  }, [team, activeTab]);
 
   // Max values for horizontal SVG/Tailwind League Bar Chart
   const chartData = useMemo(() => {
@@ -921,7 +963,7 @@ export default function App() {
                   <div className="relative flex-shrink-0 w-12 h-12 rounded-xl bg-gradient-to-br from-blue-900 to-slate-900 border-2 border-red-600 flex items-center justify-center shadow-md">
                     <span className="text-white font-black text-base tracking-tighter">JSG</span>
                     <span className="absolute -bottom-1.5 -right-1.5 bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md shadow">
-                      wJB
+                      {team.key.toUpperCase()}
                     </span>
                   </div>
                   <div>
@@ -930,12 +972,35 @@ export default function App() {
                         JSG Ilvesheim/Ladenburg
                       </h1>
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300 border border-red-200 dark:border-red-800/60">
-                        Weibliche B-Jugend
+                        {team.info.category}
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                      Rhein-Neckar Bezirksoberliga • Saison 2026/27 • Sport-Analytics Dashboard
+                      {team.info.league} • {team.info.season} • Sport-Analytics Dashboard
                     </p>
+
+                    {/* Auswahl aller JSG-Mannschaften */}
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <Users className="w-4 h-4 text-red-600 flex-shrink-0" />
+                      <label htmlFor="team-select" className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Mannschaft
+                      </label>
+                      <select
+                        id="team-select"
+                        value={teamKey}
+                        onChange={(e) => setTeamKey(e.target.value)}
+                        className="text-xs sm:text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer"
+                      >
+                        {TEAM_LIST.map(t => (
+                          <option key={t.key} value={t.key}>
+                            {t.name} · {t.leagueName ?? 'ohne Liga'}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Daten: {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -1251,7 +1316,7 @@ export default function App() {
 
                     <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex justify-between">
                       <span>Trainerinnen:</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{INITIAL_TEAM_INFO.coaches.join(' & ')}</strong>
+                      <strong className="text-slate-800 dark:text-slate-200">{team.info.coaches.join(' & ') || '–'}</strong>
                     </div>
                   </div>
 
@@ -1401,7 +1466,7 @@ export default function App() {
                     <div>
                       <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
                         <Trophy className="w-5 h-5 text-blue-700 dark:text-blue-400" />
-                        Tabellenausschnitt Bezirksoberliga
+                        Tabellenausschnitt {team.shortName}
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         Plätze 4 bis 9 • Inklusive Formkurve der letzten 5 Spiele
@@ -1546,7 +1611,9 @@ export default function App() {
                     Wöchentliche Trainingszeiten & Hallen
                   </h2>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
-                    Trainerinnen: <strong>{INITIAL_TEAM_INFO.coaches.join(' & ')}</strong>
+                    {team.info.coaches.length > 0 && (
+                      <>Trainerinnen: <strong>{team.info.coaches.join(' & ')}</strong></>
+                    )}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1585,7 +1652,7 @@ export default function App() {
                   <div>
                     <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
                       <TrendingUp className="w-5 h-5 text-red-600" />
-                      Liga-Leistungsvergleich aller 10 Bezirksoberliga-Teams
+                      Liga-Leistungsvergleich aller {standings.length} Teams
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                       Direkter Vergleich nach Tordifferenz, Angriff und Abwehr
@@ -1716,11 +1783,11 @@ export default function App() {
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
                       <div>
                         <span className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
-                          Zeitverlauf • Bezirksoberliga Rhein-Neckar
+                          Zeitverlauf • {team.info.league}
                         </span>
                         <h3 className="text-lg sm:text-xl font-extrabold flex items-center gap-2 mt-0.5">
                           <LineChartIcon className="w-5 h-5 text-red-600" />
-                          Tabellenposition im Saisonverlauf (ST 1 – 10)
+                          Tabellenposition im Saisonverlauf (ST 1 – {gameLog.length})
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                           Platz 1 oben bis Platz 10 unten • Hover über einen Spieltag für Trend, Punkte & Ergebnis
@@ -1990,7 +2057,7 @@ export default function App() {
                           <strong>2. Gleitendes 2-Spiele-Fenster (RSS_t):</strong> Die ausgewiesene <strong>Relative Spielstärke</strong> am Spieltag <em>t</em> ist der Durchschnitt aus dem aktuellen Spiel (<em>S_t</em>) und dem unmittelbaren Vorspiel (<em>S_&#123;t-1&#125;</em>).
                         </p>
                         <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                          <strong>Praxis-Beispiel ST 9 & ST 10:</strong> Ein +12-Pflichtsieg gegen Schlusslicht #10 WaSa (28:16) wird durch den Gegnerfaktor (-20,3) realistisch auf <strong>S₉ = 61,8</strong> eingeordnet, während die Auswärtsniederlage beim ungeschlagenen Tabellenführer #1 HSG St. Leon/Reilingen (23:34) durch den Top-Gegnerfaktor (+20,3) auf <strong>S₁₀ = 40,3</strong> abgefedert wird → ergibt zusammen eine solide Relative Spielstärke von <strong>51,0 / 100</strong> (50/50-Modus).
+                          <strong>Praxis-Beispiel {exPrev?.shortLabel} & {exCurr?.shortLabel}:</strong> Das Spiel {exPrev?.currGame.score} ({exPrev?.currGame.result === 'S' ? 'Sieg' : exPrev?.currGame.result === 'U' ? 'Remis' : 'Niederlage'}) gegen #{exPrev?.currGame.opponentRank} {exPrev?.currGame.opponent} ergibt mit Gegnerfaktor {fmt1(exPrev?.currGame.opponentFactor)} den Einzelwert <strong>S = {fmt1(exPrev?.currGame.singleScore)}</strong>, das Spiel {exCurr?.currGame.score} gegen #{exCurr?.currGame.opponentRank} {exCurr?.currGame.opponent} den Wert <strong>S = {fmt1(exCurr?.currGame.singleScore)}</strong> → zusammen eine Relative Spielstärke von <strong>{fmt1(exCurr?.rss)} / 100</strong> ({powerWeightMode}-Modus).
                         </p>
                       </div>
                     )}
@@ -2248,7 +2315,7 @@ export default function App() {
                       Halbzeit-Analyse (1. HZ vs. 2. HZ)
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-4">
-                      Torausbeute vor & nach der Pause (2×25 Min. wJB)
+                      Torausbeute vor & nach der Pause (2×25 Min. {team.key.toUpperCase()})
                     </p>
 
                     <div className="h-48 w-full">
@@ -2751,7 +2818,7 @@ export default function App() {
                       Handballverband Baden-Württemberg (HBW)
                     </span>
                     <h2 className="text-xl sm:text-2xl font-extrabold mt-0.5">
-                      Rhein-Neckar – weibliche B-Jugend Bezirksoberliga
+                      {team.info.league}
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
                       Umschaltbare Ansicht: Gesamt-, Heim- und Auswärtstabelle inkl. S/U/N, Ø Tore/Spiel & Formkurve
@@ -2880,19 +2947,19 @@ export default function App() {
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50">
                     <strong className="block text-slate-900 dark:text-white mb-1">Offensiv-Ranking: Platz {offensiveRank}</strong>
                     <span className="text-slate-600 dark:text-slate-400">
-                      Mit Ø 25,2 Toren pro Spiel (252 Treffer in 10 Spielen) gehört der Angriff der JSG Ilvesheim/Ladenburg zur oberen Tabellenhälfte der Bezirksoberliga.
+                      Mit Ø {(jsgRow.goalsFor / Math.max(jsgRow.played, 1)).toFixed(1).replace('.', ',')} Toren pro Spiel ({jsgRow.goalsFor} Treffer in {jsgRow.played} Spielen) belegt {team.shortName} Platz {offensiveRank} der Offensiv-Rangliste.
                     </span>
                   </div>
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50">
                     <strong className="block text-slate-900 dark:text-white mb-1">Ausgeglichene Heim-/Auswärts-Punkte</strong>
                     <span className="text-slate-600 dark:text-slate-400">
-                      Sowohl zu Hause (4:4 Punkte aus 4 Spielen) als auch in fremden Hallen (4:8 Punkte aus 6 Spielen) holte das Team jeweils zwei wichtige Saisonsiege.
+                      Zu Hause {jsgRow.home.ptsPlus}:{jsgRow.home.ptsMinus} Punkte aus {jsgRow.home.played} Spielen, in fremden Hallen {jsgRow.away.ptsPlus}:{jsgRow.away.ptsMinus} aus {jsgRow.away.played} Spielen.
                     </span>
                   </div>
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50">
                     <strong className="block text-slate-900 dark:text-white mb-1">Abstand nach unten gesichert</strong>
                     <span className="text-slate-600 dark:text-slate-400">
-                      Mit 8:12 Punkten hat sich das Team ein stabiles Polster auf die Plätze 7 bis 10 (SG Schwarzbachtal, Weinheim/Oberflockenbach, WaSa, Rot-Malsch) aufgebaut.
+                      Mit {jsgRow.ptsPlus}:{jsgRow.ptsMinus} Punkten liegt {team.shortName} vor {standings.filter(r => r.rank > jsgRow.rank).map(r => r.team).join(', ') || 'keiner Mannschaft'}.
                     </span>
                   </div>
                 </div>
@@ -3050,7 +3117,8 @@ export default function App() {
           {activeTab === 'squad' && (
             <div className="space-y-6">
 
-              {/* Interactive Sortable Player Statistics Table */}
+              {/* Spielerinnen-Statistiken gibt es nur für die wB (einzige Mannschaft mit ausgewerteten Spielberichten) */}
+              {team.hasSquad ? (
               <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
                   <div>
@@ -3085,7 +3153,7 @@ export default function App() {
                     Trainerteam
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {INITIAL_TEAM_INFO.coaches.map(coach => {
+                    {(team.info.coaches.length ? team.info.coaches : ['Noch offen']).map(coach => {
                       const initials = coach.split(' ').map(n => n[0]).join('');
                       return (
                         <div
@@ -3224,6 +3292,16 @@ export default function App() {
                   </table>
                 </div>
               </div>
+              ) : (
+                <div className="bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 rounded-2xl p-5 text-xs sm:text-sm flex items-start gap-2.5">
+                  <Info className="w-4 h-4 text-blue-700 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Spielerinnen-Statistiken sind für {team.shortName} noch nicht verfügbar.</strong>{' '}
+                    Tore, Siebenmeter und Karten stehen beim Verband nur im Spielbericht (PDF) – sobald diese
+                    Berichte ausgewertet sind, erscheint hier die Kader-Tabelle.
+                  </span>
+                </div>
+              )}
 
               {/* Training Schedule & Venues Section */}
               <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -3530,10 +3608,10 @@ export default function App() {
         {/* FOOTER */}
         <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div>
-            <strong>JSG Ilvesheim/Ladenburg</strong> • Weibliche B-Jugend Sport-Analytics Dashboard (SpVgg Ilvesheim & LSV Ladenburg)
+            <strong>{team.info.name}</strong> • {team.info.category} Sport-Analytics Dashboard ({team.info.clubs})
           </div>
           <div>
-            Öffentliche Vereins- & Verbandsdaten • Rhein-Neckar Bezirksoberliga 2026/27
+            Daten: handball4all-Snapshot vom {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)}
           </div>
         </footer>
 

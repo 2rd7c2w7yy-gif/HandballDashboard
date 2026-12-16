@@ -1,15 +1,15 @@
 // Lokale Auswertung der JSG-Daten: Statusbericht und regelbasierter Team-Assistent.
 // Es werden keine externen Dienste, Schlüssel oder Netzwerkzugriffe benötigt.
 
-import {
-  INITIAL_STANDINGS,
-  SEASON_GAME_LOG,
-  INITIAL_MATCHES,
-  SQUAD_PLAYERS,
-  SPECIAL_STATS,
-  TRAINING_SCHEDULE,
-  PUBLIC_SOURCES,
-} from './data';
+import { SQUAD_PLAYERS, SPECIAL_STATS, TRAINING_SCHEDULE, PUBLIC_SOURCES } from './data';
+import { buildTeamProfile } from './teamData';
+
+// Der Bericht und die Antworten der wB-Jugend nutzen jetzt dieselbe Datenbasis
+// wie das Dashboard (handball4all-Snapshot) statt fester Beispielwerte.
+const WB_PROFILE = buildTeamProfile('wB');
+const INITIAL_STANDINGS = WB_PROFILE.standings;
+const SEASON_GAME_LOG = WB_PROFILE.gameLog;
+const INITIAL_MATCHES = WB_PROFILE.matches;
 
 export type Source = { title: string; uri: string };
 export type Answer = { text: string; sources: Source[] };

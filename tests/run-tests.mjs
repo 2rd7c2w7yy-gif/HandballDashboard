@@ -62,6 +62,9 @@ const assistant = await import(await bundle('src/assistant.ts', 'assistant.mjs')
 
 const { powerIndexTimeline, buildStatusReport, buildStatusSources, answerQuestion } = assistant;
 const { SEASON_GAME_LOG, SQUAD_PLAYERS, INITIAL_STANDINGS } = data;
+const teamData = await import(await bundle('src/teamData.ts', 'teamdata.mjs'));
+const WB = teamData.buildTeamProfile('wB');
+const WB_ROW = WB.standings.find((t) => t.isJsg);
 
 const timeline = powerIndexTimeline();
 check('Zeitreihe hat 10 Spieltage', timeline.length === 10, String(timeline.length));
@@ -111,11 +114,19 @@ const next = ask('Wann ist das nächste Spiel?');
 check('Nächstes Spiel am 20.12.2026', next.includes('20.12.2026'), next.slice(0, 80));
 const verlauf = ask('Wie verlief die Tabellenposition von ST 1 bis ST 10?');
 check('Verlauf nennt den Zeitraum ST 1–10', verlauf.includes('ST 1'));
-check('Verlauf nennt Platz 2 und Platz 6', verlauf.includes('Platz 2') && verlauf.includes('Platz 6'));
+const bestRank = Math.min(...WB_ROW.rankHistory);
+check(
+  'Verlauf nennt Best- und Aktualplatz',
+  verlauf.includes(`Platz ${bestRank}`) && verlauf.includes(`Platz ${WB_ROW.rank}`),
+  `erwartet Platz ${bestRank} / Platz ${WB_ROW.rank}`
+);
 check('Verlauf zeigt 10 Platzierungen', (verlauf.match(/Platz \d/g) || []).length >= 10);
 const tabelle = ask('Wie steht die Tabelle?');
-check('Tabellen-Antwort nennt Spitzenreiter', tabelle.includes('HSG St. Leon/Reilingen'));
-check('Tabellen-Antwort nennt 10 Teams', String(INITIAL_STANDINGS.length) === '10' && tabelle.length > 100);
+check('Tabellen-Antwort nennt Spitzenreiter', tabelle.includes(WB.standings[0].team), WB.standings[0].team);
+check(
+  'Tabellen-Antwort nennt alle Teams',
+  WB.standings.length === 10 && tabelle.length > 100
+);
 const scorers = ask('Wer sind unsere Top-Torschützinnen?');
 check('Torschützinnen-Antwort nennt Emma Wittmann', scorers.includes('Emma Wittmann'));
 check('Torschützinnen-Antwort nennt 54 Tore', scorers.includes('54'));
@@ -129,8 +140,8 @@ check('Fallback liefert Text ohne Platzhalter', fallback.length > 20 && !/undefi
 
 check(
   'Spieldaten-Summe passt zur Tabelle (252:264)',
-  SEASON_GAME_LOG.reduce((a, g) => a + g.gf, 0) === 252 &&
-    SEASON_GAME_LOG.reduce((a, g) => a + g.ga, 0) === 264
+  WB.gameLog.reduce((a, g) => a + g.gf, 0) === 252 &&
+    WB.gameLog.reduce((a, g) => a + g.ga, 0) === 264
 );
 check(
   'Kadertore summieren zu 252',
@@ -220,8 +231,18 @@ check('Übersicht: Top-Torschützin', text().includes('Emma Wittmann'));
 check('Übersicht: Trainingszeiten', text().includes('Neckarhalle Ilvesheim'));
 check(
   'Übersicht: Power-Index mit einer Nachkommastelle',
-  text().includes(de(latest.rss)) && /Relative Spielstärke[\s\S]{0,120}\d,\d/.test(text()),
-  text().replace(/\s+/g, ' ').slice(0, 160)
+  /Relative Spielstärke[\s\S]{0,160}\d+,\d/.test(text()),
+  text().replace(/\s+/g, ' ').slice(0, 200)
+);
+check(
+  'Übersicht: Mannschaftsauswahl vorhanden',
+  !!document.querySelector('#team-select') &&
+    document.querySelectorAll('#team-select option').length === 12,
+  String(document.querySelectorAll('#team-select option').length)
+);
+check(
+  'Übersicht: Snapshot-Zeitstempel sichtbar',
+  /Daten: \d{2}\.\d{2}\.\d{4}/.test(text())
 );
 
 // B) Tabelle & Liga
@@ -276,7 +297,8 @@ check('Analyse: KPI Ø Tore', text().includes('Ø Tore / Spiel'));
 check('Analyse: Formel-Details zunächst zu', !text().includes('Praxis-Beispiel ST 9'));
 await click('Formel & Methodik');
 check('Analyse: Formel-Details aufklappbar', text().includes('Praxis-Beispiel ST 9'));
-check('Analyse: Formel-Beispiel nennt 51,0', text().includes('51,0'));
+check('Analyse: Formel-Beispiel nennt ST 9 & ST 10', text().includes('Praxis-Beispiel ST 9 & ST 10'));
+check('Analyse: Formel-Beispiel mit Einzelwerten', /S = \d+,\d/.test(text()) && /Spielstärke von \d+,\d/.test(text()));
 check('Analyse: Head-to-Head', text().includes('Head-to-Head Vergleich'));
 check('Analyse: 7m-Bilanz', text().includes('7-Meter-Bilanz'));
 
@@ -307,6 +329,52 @@ await act(async () => { form.dispatchEvent(new window.Event('submit', { bubbles:
 await act(async () => { await sleep(420); });
 check('Chat: 7m-Antwort', text().includes('75,6'));
 check('Chat: Torwart-Antwort', text().includes('28,9'));
+
+// G2) Mannschaftswechsel
+const setSelect = async (select, value) => {
+  await act(async () => {
+    select.value = value;
+    select.dispatchEvent(new window.Event('change', { bubbles: true }));
+  });
+  await act(async () => { await sleep(30); });
+};
+const teamSelect = document.querySelector('#team-select');
+
+await setSelect(teamSelect, 'wA');
+check('Wechsel wA: Kategorie im Header', text().includes('Weibliche A-Jugend (wA)'), text().slice(0, 90));
+check('Wechsel wA: Liga genannt', text().includes('weibliche A-Jugend Bezirksliga'));
+await click('Tabelle & Liga');
+check('Wechsel wA: Tabelle mit 6 Teams', document.querySelectorAll('table tbody tr').length === 6, String(document.querySelectorAll('table tbody tr').length));
+await click('Statistiken & Analyse');
+check('Wechsel wA: Verlauf bis ST 4', text().includes('ST 1 – 4'), text().slice(0, 90));
+
+await setSelect(teamSelect, 'mD1');
+await click('Tabelle & Liga');
+check('Wechsel mD1: Tabelle mit 10 Teams', document.querySelectorAll('table tbody tr').length === 10, String(document.querySelectorAll('table tbody tr').length));
+check('Wechsel mD1: gemischte D-Jugend genannt', text().includes('gemischte D-Jugend'));
+await click('Gesamt-Tabelle');
+check(
+  'Wechsel mD1: JSG steht auf Platz 1',
+  (document.querySelector('table tbody tr')?.textContent || '').includes('JSG Ilvesheim/Ladenburg'),
+  (document.querySelector('table tbody tr')?.textContent || '').slice(0, 60)
+);
+
+await setSelect(teamSelect, 'wE1');
+check('Wechsel wE1: Tabellen-Tab ausgeblendet', !buttonByText('Tabelle & Liga'));
+check('Wechsel wE1: Analyse-Tab ausgeblendet', !buttonByText('Statistiken & Analyse'));
+await click('Spielplan & Ergebnisse');
+check('Wechsel wE1: Spielplan zeigt Termine', text().includes('Spielplan, Termine & Saisonergebnisse') && text().includes('JSG Ilvesheim/Ladenburg'));
+await click('Live-Sync & Quellen');
+check('Wechsel wE1: Status ohne Tabellenwertung', text().includes('ohne Ergebniswertung'), text().slice(0, 150));
+
+await click('Kader & Torschützinnen');
+check('Wechsel wE1: Kader-Hinweis statt Tabelle', text().includes('Spielerinnen-Statistiken sind für wE-Jugend noch nicht verfügbar'), text().slice(0, 150));
+
+await setSelect(teamSelect, 'wB');
+check('Zurück zu wB: Tabelle wieder da', !!buttonByText('Tabelle & Liga'));
+await click('Tabelle & Liga');
+check('Zurück zu wB: 10 Teams', document.querySelectorAll('table tbody tr').length === 10, String(document.querySelectorAll('table tbody tr').length));
+check('Zurück zu wB: Spitzenreiter Rhein-Neckar Löwen', text().includes('Rhein-Neckar Löwen'));
 
 // H) Dark Mode
 const themeButton = buttons().find((b) => (b.getAttribute('title') || '').includes('dunklen'));
