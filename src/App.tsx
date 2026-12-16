@@ -2663,7 +2663,7 @@ export default function App() {
                     <div className="flex items-center justify-between font-semibold">
                       <span>JSG 2-Minuten-Strafen / Spiel:</span>
                       <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                        {disciplineTotals.twoMinPerGame} (ca. {fmt1(disciplineTotals.twoMinPerGame * 2)} Unterzahl-Min./Sp.)
+                        {disciplineTotals.twoMinPerGame} (ca. {fmt1((disciplineTotals.twoMin / Math.max(jsgRow.played, 1)) * 2)} Unterzahl-Min./Sp.)
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-slate-500">
@@ -3332,9 +3332,9 @@ export default function App() {
                                   ({Math.round(p.sevenMPct)}%)
                                 </span>
                               </span>
-                            ) : p.gkSevenMSaved ? (
+                            ) : (p as any).gkSevenMSaved ? (
                               <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400">
-                                TW: {p.gkSevenMSaved}/{p.gkSevenMFaced} geh.
+                                TW: {(p as any).gkSevenMSaved}/{(p as any).gkSevenMFaced} geh.
                               </span>
                             ) : (
                               <span className="text-slate-400">–</span>

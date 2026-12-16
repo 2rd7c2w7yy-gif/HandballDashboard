@@ -61,10 +61,22 @@ const data = await import(await bundle('src/data.ts', 'data.mjs'));
 const assistant = await import(await bundle('src/assistant.ts', 'assistant.mjs'));
 
 const { powerIndexTimeline, buildStatusReport, buildStatusSources, answerQuestion } = assistant;
-const { SEASON_GAME_LOG, SQUAD_PLAYERS, INITIAL_STANDINGS } = data;
+const { SEASON_GAME_LOG } = data;
 const teamData = await import(await bundle('src/teamData.ts', 'teamdata.mjs'));
 const WB = teamData.buildTeamProfile('wB');
 const WB_ROW = WB.standings.find((t) => t.isJsg);
+const WB_SQUAD = WB.squad;
+const WB_TOP = [...WB_SQUAD].filter((p) => p.goals > 0).sort((a, b) => b.goals - a.goals)[0];
+const WB_MIN = [...WB_SQUAD].sort((a, b) => a.goals - b.goals || a.name.localeCompare(b.name))[0];
+const WB_NAME_ASC = [...WB_SQUAD].map((p) => p.name).sort((a, b) => a.localeCompare(b))[0];
+const WB_NAME_DESC = [...WB_SQUAD].map((p) => p.name).sort((a, b) => b.localeCompare(a))[0];
+const SM_GOALS = WB_SQUAD.reduce((a, p) => a + p.sevenMGoals, 0);
+const SM_ATT = WB_SQUAD.reduce((a, p) => a + p.sevenMAttempts, 0);
+const SM_PCT = (SM_ATT > 0 ? (SM_GOALS / SM_ATT) * 100 : 0).toFixed(1).replace('.', ',');
+const D1P = teamData.buildTeamProfile('d1');
+const D1_TOP = [...D1P.squad].filter((p) => p.goals > 0).sort((a, b) => b.goals - a.goals)[0];
+const H2P = teamData.buildTeamProfile('h2');
+const H2_TOP = [...H2P.squad].filter((p) => p.goals > 0).sort((a, b) => b.goals - a.goals)[0];
 const D1 = teamData.buildTeamProfile('d1');
 const D1_NEXT = D1.matches.find((m) => m.status === 'upcoming');
 const D1_OPPONENT = D1_NEXT ? (D1_NEXT.isHome ? D1_NEXT.awayTeam : D1_NEXT.homeTeam) : '';
@@ -106,8 +118,8 @@ const ask = (q) => answerQuestion(q).text;
 const greeting = ask('Hallo!');
 check('Begrüßung erkannt', /hallo|willkommen/i.test(greeting), greeting.slice(0, 60));
 const sevenM = ask('Wie ist unsere 7m-Quote?');
-check('7m-Antwort nennt 75,6 %', sevenM.includes('75,6'), sevenM.slice(0, 80));
-check('7m-Antwort nennt Torwartquote 28,9 %', sevenM.includes('28,9'));
+check('7m-Antwort nennt verwandelte/Versuche', sevenM.includes(`${SM_GOALS}/${SM_ATT}`), sevenM.slice(0, 90));
+check('7m-Antwort nennt Quote und Torwart-Hinweis', sevenM.includes(SM_PCT) && sevenM.includes('nicht ausgewiesen'));
 const power = ask('Wie hat sich unsere Relative Spielstärke entwickelt?');
 check('Power-Antwort nennt Power-Index', /power-index|spielstärke/i.test(power));
 check('Power-Antwort nennt aktuellen Wert', power.includes(de(latest.rss)), de(latest.rss));
@@ -131,8 +143,8 @@ check(
   WB.standings.length === 10 && tabelle.length > 100
 );
 const scorers = ask('Wer sind unsere Top-Torschützinnen?');
-check('Torschützinnen-Antwort nennt Emma Wittmann', scorers.includes('Emma Wittmann'));
-check('Torschützinnen-Antwort nennt 54 Tore', scorers.includes('54'));
+check('Torschützinnen-Antwort nennt Topscorerin', scorers.includes(WB_TOP.name), WB_TOP.name);
+check('Torschützinnen-Antwort nennt deren Tore', scorers.includes(String(WB_TOP.goals)), String(WB_TOP.goals));
 const training = ask('Wo ist das Training?');
 check('Training nennt Neckarhalle', training.includes('Neckarhalle'));
 check('Training nennt Lobdengauhalle', training.includes('Lobdengauhalle'));
@@ -147,9 +159,14 @@ check(
     WB.gameLog.reduce((a, g) => a + g.ga, 0) === 264
 );
 check(
-  'Kadertore summieren zu 252',
-  SQUAD_PLAYERS.reduce((a, p) => a + p.goals, 0) === 252,
-  String(SQUAD_PLAYERS.reduce((a, p) => a + p.goals, 0))
+  'Kadertore summieren zur Tabellen-Torzahl',
+  WB_SQUAD.reduce((a, p) => a + p.goals, 0) === WB_ROW.goalsFor,
+  `${WB_SQUAD.reduce((a, p) => a + p.goals, 0)} vs ${WB_ROW.goalsFor}`
+);
+check(
+  'Kader stammt aus Spielberichten (reportCount > 0)',
+  WB.reportCount > 0 && WB_SQUAD.length > 0,
+  `Berichte: ${WB.reportCount}`
 );
 
 // ------------------------------------------------------------------- UI-Test
@@ -231,7 +248,7 @@ check('Übersicht: Platz 6', text().includes('Platz 6'));
 check('Übersicht: Bilanz 252:264', text().includes('252:264 Tore'));
 check('Übersicht: Power-Index Karte', text().includes('Relative Spielstärke'));
 check('Übersicht: Countdown oder Spieltag', text().includes('Tage') || text().includes('Spieltag erreicht'));
-check('Übersicht: Top-Torschützin', text().includes('Emma Wittmann'));
+check('Übersicht: Top-Torschützin', text().includes(WB_TOP.name), WB_TOP.name);
 check('Übersicht: Trainingszeiten', text().includes('Neckarhalle Ilvesheim'));
 check(
   'Übersicht: Power-Index mit einer Nachkommastelle',
@@ -273,24 +290,24 @@ check('Spielplan: Filter Ergebnisse', !text().includes('Nächstes Spiel'));
 // D) Kader + Suche + Sortierung
 await click('Kader & Torschützinnen');
 check('Kader: Tabelle', text().includes('Kader, Torschützinnen & Disziplin-Tabelle'));
-check('Kader: 11 Spielerinnen', document.querySelectorAll('table tbody tr').length === 11, String(document.querySelectorAll('table tbody tr').length));
+check(`Kader: ${WB_SQUAD.length} Spielerinnen`, document.querySelectorAll('table tbody tr').length === WB_SQUAD.length, String(document.querySelectorAll('table tbody tr').length));
 const firstRowText = () => (document.querySelector('table tbody tr')?.textContent || '');
-check('Kader: Default-Sortierung Tore (Emma zuerst)', firstRowText().includes('Emma Wittmann'), firstRowText().slice(0, 40));
+check('Kader: Default-Sortierung Tore (Top zuerst)', firstRowText().includes(WB_TOP.name), firstRowText().slice(0, 40));
 
 const search = document.querySelector('input[placeholder^="Name oder Position"]');
-await setInput(search, 'Emma');
+await setInput(search, WB_TOP.name);
 check('Kader: Suche filtert auf 1', document.querySelectorAll('table tbody tr').length === 1, String(document.querySelectorAll('table tbody tr').length));
 await setInput(search, '');
-check('Kader: Suche zurücksetzen', document.querySelectorAll('table tbody tr').length === 11);
+check('Kader: Suche zurücksetzen', document.querySelectorAll('table tbody tr').length === WB_SQUAD.length);
 
 const goalsTh = [...document.querySelectorAll('th')].find((th) => (th.textContent || '').trim().startsWith('Tore'));
 await click(goalsTh);
-check('Kader: Tore aufsteigend (Dana Abels zuerst)', firstRowText().includes('Dana Abels'), firstRowText().slice(0, 40));
+check('Kader: Tore aufsteigend (wenigste Tore zuerst)', firstRowText().includes(WB_MIN.name), firstRowText().slice(0, 40));
 const nameTh = [...document.querySelectorAll('th')].find((th) => (th.textContent || '').trim().startsWith('Spielerin'));
 await click(nameTh);
-check('Kader: Namenssortierung aufsteigend (Anna-Lena zuerst)', firstRowText().includes('Anna-Lena Schäfer'), firstRowText().slice(0, 40));
+check('Kader: Namenssortierung aufsteigend', firstRowText().includes(WB_NAME_ASC), firstRowText().slice(0, 40));
 await click(nameTh);
-check('Kader: zweiter Klick dreht auf absteigend (Marie zuerst)', firstRowText().includes('Marie Heckendorf'), firstRowText().slice(0, 40));
+check('Kader: zweiter Klick dreht auf absteigend', firstRowText().includes(WB_NAME_DESC), firstRowText().slice(0, 40));
 await click(nameTh);
 
 // E) Analyse
@@ -343,7 +360,7 @@ await click('Wer sind unsere Top-Torschützinnen?');
 await act(async () => { await sleep(420); });
 check(
   'Chat: Antwort Torschützinnen',
-  text().includes('Emma Wittmann – 54 Tore') || text().includes('Emma Wittmann')
+  text().includes(WB_TOP.name)
 );
 
 const chatInput = document.querySelector('input[placeholder^="Frage zur wB-Jugend"]');
@@ -351,8 +368,8 @@ await setInput(chatInput, 'Wie ist die 7m-Quote?');
 const form = document.querySelector('form');
 await act(async () => { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); });
 await act(async () => { await sleep(420); });
-check('Chat: 7m-Antwort', text().includes('75,6'));
-check('Chat: Torwart-Antwort', text().includes('28,9'));
+check('Chat: 7m-Antwort', text().includes(SM_PCT));
+check('Chat: Torwart-Hinweis', text().includes('nicht ausgewiesen'));
 
 // G2) Mannschaftswechsel
 const setSelect = async (select, value) => {
@@ -380,19 +397,19 @@ check(
   `erwartet ${D1_NEXT?.dateStr} / ${D1_OPPONENT}`
 );
 check(
-  'Wechsel Damen 1: Karten-Kachel zeigt Ergebnisse statt wB-Kader',
-  text().includes('Letzte Ergebnisse') && !text().includes('Emma Wittmann'),
-  text().slice(0, 120)
+  'Wechsel Damen 1: eigene Kader-Daten statt wB',
+  !text().includes(WB_TOP.name) && D1P.squad.length > 0,
+  `D1-Spieler: ${D1P.squad.length}`
 );
 await click('Statistiken & Analyse');
 check(
-  'Wechsel Damen 1: Analyse ohne wB-Spielerinnen',
-  !text().includes('Emma Wittmann') && !text().includes('75,6%'),
-  'Emma/75,6% gefunden'
+  'Wechsel Damen 1: Analyse zeigt Damen-Kader',
+  text().includes(D1_TOP.name) && !text().includes(WB_TOP.name),
+  D1_TOP.name
 );
 check(
-  'Wechsel Damen 1: Hinweis auf fehlende Einzeldaten',
-  text().includes('nur für die wB-Jugend'),
+  'Wechsel Damen 1: 7m-Werte der Damen',
+  text().includes('verwandelt'),
   text().slice(0, 160)
 );
 await click('Tabelle & Liga');
@@ -414,7 +431,7 @@ check('Wechsel Herren 2: Verein Spvgg Ilvesheim in der Tabelle', text().includes
 check('Wechsel Herren 2: Tabelle mit 8 Teams', document.querySelectorAll('table tbody tr').length === 8, String(document.querySelectorAll('table tbody tr').length));
 
 await click('Kader & Torschützinnen');
-check('Wechsel Herren 2: Einzel-Statistik-Hinweis', text().includes('Einzel-Statistiken sind für Herren 2 noch nicht verfügbar'), text().slice(0, 150));
+check('Wechsel Herren 2: eigener Kader in der Tabelle', firstRowText().length > 0 && text().includes(H2_TOP.name), H2_TOP.name);
 
 await setSelect(teamSelect, 'wB');
 check('Zurück zu wB: Tabelle wieder da', !!buttonByText('Tabelle & Liga'));
@@ -424,7 +441,7 @@ check('Zurück zu wB: Spitzenreiter Rhein-Neckar Löwen', text().includes('Rhein
 await click('Statistiken & Analyse');
 check(
   'Zurück zu wB: Spielerinnen-Daten wieder da',
-  text().includes('Emma Wittmann') && text().includes('75,6%'),
+  text().includes(WB_TOP.name) && text().includes(SM_PCT),
   text().slice(0, 120)
 );
 
