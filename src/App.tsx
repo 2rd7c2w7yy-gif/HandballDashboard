@@ -83,6 +83,16 @@ import { buildStatusSources, answerQuestion } from './assistant';
 // (z. B. 51 -> "51,0"), damit Power-Index & Einzelwerte überall gleich aussehen.
 const fmt1 = (value) => Number(value).toFixed(1).replace('.', ',');
 
+// Zeitstempel der letzten Berechnung (Statusbericht, Mannschaftswechsel)
+const nowLabel = () =>
+  new Date().toLocaleString('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }) + ' Uhr (lokal berechnet)';
+
 function FormBadges({ formArray }) {
   return (
     <div className="inline-flex items-center gap-1">
@@ -664,10 +674,18 @@ export default function App() {
   };
 
   // Berechnet den Statusbericht lokal aus dem Datenmodell (kein Netzwerk, kein API-Key).
-  // Beim Wechsel der Mannschaft Statusbericht, Chat und Vergleich zurücksetzen.
+  // Nach der Auswahl einer Mannschaft wird alles sofort neu berechnet:
+  // Statusbericht, Zeitstempel, Vergleichsgegner, Chat und alle Filter.
   useEffect(() => {
     setLiveReport({ text: teamStatusReport(team), sources: buildStatusSources() });
+    setLastSyncTime(nowLabel());
     setCompareOpponent(team.standings[3]?.team ?? 'none');
+    setMatchFilter('all');
+    setStatsScope('all');
+    setTableViewMode('all');
+    setChartMetric('diff');
+    setPlayerSearch('');
+    setShowFormulaDetails(false);
     setChatHistory([
       {
         role: 'assistant',
@@ -675,6 +693,12 @@ export default function App() {
         sources: [],
       },
     ]);
+    // Bei Mannschaftswechsel zurück an den Seitenanfang
+    try {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      /* in Testumgebungen ohne Scroll-Unterstützung ignorieren */
+    }
   }, [team]);
 
   const handleLiveSync = () => {
@@ -682,13 +706,7 @@ export default function App() {
     setIsSyncing(true);
 
     window.setTimeout(() => {
-      const nowStr = new Date().toLocaleString('de-DE', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      }) + ' Uhr (lokal berechnet)';
+      const nowStr = nowLabel();
 
       setLastSyncTime(nowStr);
       setLiveReport({ text: teamStatusReport(team), sources: buildStatusSources() });

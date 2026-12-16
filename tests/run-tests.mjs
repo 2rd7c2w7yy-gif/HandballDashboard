@@ -179,6 +179,7 @@ window.matchMedia = () => ({
   removeEventListener() {},
 });
 window.HTMLElement.prototype.scrollIntoView = () => {};
+window.scrollTo = () => {};
 window.HTMLElement.prototype.getBoundingClientRect = () => ({
   width: 900, height: 400, top: 0, left: 0, bottom: 400, right: 900, x: 0, y: 0, toJSON() {},
 });
@@ -353,6 +354,12 @@ await click('Tabelle & Liga');
 check('Wechsel Damen 1: Kategorie im Header', text().includes('Damen 1'), text().slice(0, 110));
 check('Wechsel Damen 1: Frauen-Bezirksoberliga', text().includes('Frauen Bezirksoberliga'));
 check('Wechsel Damen 1: Tabelle mit 10 Teams', document.querySelectorAll('table tbody tr').length === 10, String(document.querySelectorAll('table tbody tr').length));
+await click('Live-Sync & Quellen');
+check(
+  'Wechsel Damen 1: Statusbericht sofort neu berechnet',
+  text().includes('Damen 1') && text().includes('Frauen Bezirksoberliga') && text().includes('lokal berechnet'),
+  text().slice(0, 150)
+);
 
 await setSelect(teamSelect, 'h2');
 await click('Tabelle & Liga');
