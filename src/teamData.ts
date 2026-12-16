@@ -84,6 +84,14 @@ export const SNAPSHOT_INFO = {
 
 export const TEAM_LIST = snapshot.teams;
 
+/** Auswahllisten-Beschriftung: Jugend nach Klasse (wA, mB …), Erwachsene nach Teamname. */
+export const TEAM_OPTIONS = TEAM_LIST.map((t) => ({
+  key: t.key,
+  label: /^[A-E]$/.test(t.ageGroup)
+    ? `${t.gender === 'w' ? 'Weibliche' : 'Männliche'} ${t.ageGroup}-Jugend (${t.gender}${t.ageGroup})`
+    : t.name,
+}));
+
 export const DEFAULT_TEAM_KEY = TEAM_LIST.some((t) => t.key === 'wB') ? 'wB' : TEAM_LIST[0]?.key ?? 'wB';
 
 export type StandingRow = {
