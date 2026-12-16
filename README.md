@@ -25,3 +25,13 @@ npm run preview  # Build lokal ausliefern
 ```
 
 Voraussetzung: Node.js 18+ (getestet mit Node 22).
+
+## Deployment
+
+Bei jedem Push auf `main` baut `.github/workflows/deploy.yml` die App und
+veröffentlicht sie über GitHub Pages:
+
+https://2rd7c2w7yy-gif.github.io/HandballDashboard/
+
+Der Produktion-Build läuft unter dem Unterpfad `/HandballDashboard/`
+(siehe `base` in `vite.config.ts`); der Dev-Server bleibt unter `/`.
