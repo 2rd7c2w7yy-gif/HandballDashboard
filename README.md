@@ -26,7 +26,7 @@ offiziellen Spielberichten (PDF) ausgewertet.
   Reicht die Liga-API mal nicht (Rate-Limit), genügt `npm run fetch:data -- --squad-only`.
 - `src/teamData.ts` rechnet daraus je Mannschaft Tabelle (inkl. Heim/Auswärts-Split, Form,
   Rangverlauf), Spiellog, Spielkarten und Kader.
-- `src/data.ts` enthält nur noch kuratierte Zusatzdaten (Quellenlinks). Trainingszeiten und Trainer:innen je Mannschaft kommen von den Vereinsseiten (handball-ilvesheim.de) und liegen in `src/data/leagues.json`; der Team-Assistent beantwortet Fragen immer zur aktuell ausgewählten Mannschaft.
+- `src/data.ts` enthält nur noch kuratierte Zusatzdaten (Quellenlinks). Trainingszeiten und Trainer:innen je Mannschaft kommen von den Vereinsseiten (handball-ilvesheim.de) und liegen in `src/data/leagues.json`; der Team-Assistent beantwortet Fragen immer zur aktuell ausgewählten Mannschaft. Übersicht „Nächster Heimspieltag“: alle JSG-Mannschaften mit Uhrzeit, Gegner und Halle am frühesten Datum mit Heimspielen (buildHomeMatchday).
 
 ## Features
 

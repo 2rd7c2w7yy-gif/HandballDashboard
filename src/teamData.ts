@@ -599,6 +599,57 @@ export function buildTeamProfile(key: string): TeamProfile {
   return profile;
 }
 
+export type HomeMatchdayGame = {
+  teamKey: string;
+  teamLabel: string;
+  time: string;
+  opponent: string;
+  venue: string;
+  league: string;
+};
+
+export type HomeMatchday = {
+  date: string;
+  dateStr: string;
+  games: HomeMatchdayGame[];
+};
+
+/**
+ * Nächster gemeinsamer Heimspieltag: pro Mannschaft das nächste eigene Heimspiel
+ * ermitteln und alle Spiele am frühesten Datum gruppieren.
+ */
+export function buildHomeMatchday(): HomeMatchday | null {
+  const entries: (HomeMatchdayGame & { date: string; weekday: string })[] = [];
+  for (const team of TEAM_LIST) {
+    const league = snapshot.leagues[team.leagueId];
+    if (!league) continue;
+    const jsgSide = findJsgSide(league, team);
+    if (!jsgSide) continue;
+    const resolve = buildNameResolver(league);
+    const next = league.games
+      .filter((g) => !isPlayed(g) && g.date && g.home === jsgSide)
+      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.time.localeCompare(b.time))[0];
+    if (!next?.date) continue;
+    entries.push({
+      teamKey: team.key,
+      teamLabel: teamLabel(team.key),
+      time: next.time ? `${next.time} Uhr` : 'Zeit offen',
+      opponent: resolve(next.guest),
+      venue: [next.gym, next.gymTown].filter(Boolean).join(', '),
+      league: league.shortName ?? league.name ?? team.leagueName ?? '',
+      date: next.date,
+      weekday: next.weekday,
+    });
+  }
+  if (!entries.length) return null;
+  const first = entries.reduce((min, e) => (e.date < min.date ? e : min));
+  const games = entries
+    .filter((e) => e.date === first.date)
+    .map(({ date, weekday, ...rest }) => rest)
+    .sort((a, b) => a.time.localeCompare(b.time));
+  return { date: first.date, dateStr: formatDate(first.date, first.weekday), games };
+}
+
 export function teamLabel(key: string) {
   const team = TEAM_LIST.find((t) => t.key === key);
   if (!team) return key;

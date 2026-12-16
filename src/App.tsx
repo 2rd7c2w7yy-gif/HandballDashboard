@@ -69,6 +69,7 @@ import {
   TEAM_OPTIONS,
   DEFAULT_TEAM_KEY,
   buildTeamProfile,
+  buildHomeMatchday,
   teamStatusReport,
   formatFetchedAt,
   SNAPSHOT_INFO,
@@ -124,6 +125,7 @@ export default function App() {
   // Aktive JSG-Mannschaft (Daten aus dem handball4all-Snapshot, siehe src/teamData.ts)
   const [teamKey, setTeamKey] = useState(DEFAULT_TEAM_KEY);
   const team = useMemo(() => buildTeamProfile(teamKey), [teamKey]);
+  const homeMatchday = useMemo(() => buildHomeMatchday(), []);
   const standings = team.standings;
   const matches = team.matches;
   const gameLog = team.gameLog;
@@ -1731,6 +1733,42 @@ export default function App() {
                   ))}
                 </div>
               </div>
+
+              {/* NEXT HOME MATCHDAY: ALLE MANNSCHAFTEN AN EINEM TAG */}
+              {homeMatchday && (
+                <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
+                      <Calendar className="w-5 h-5 text-red-600" />
+                      Nächster Heimspieltag: {homeMatchday.dateStr}
+                    </h2>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {homeMatchday.games.length} Mannschaft{homeMatchday.games.length === 1 ? '' : 'en'} der JSG spielen zu Hause
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {homeMatchday.games.map(g => (
+                      <div
+                        key={g.teamKey}
+                        className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 flex items-center gap-3"
+                      >
+                        <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-red-600 text-white tabular-nums flex-shrink-0">
+                          {g.time}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                            {g.teamLabel} <span className="font-medium text-slate-500 dark:text-slate-400">gegen</span> {g.opponent}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate flex items-center gap-1 mt-0.5">
+                            <MapPin className="w-3 h-3 text-red-500 flex-shrink-0" />
+                            {g.venue || 'Halle noch offen'} · {g.league}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* INTERACTIVE LEAGUE COMPARISON BAR CHART */}
               <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">

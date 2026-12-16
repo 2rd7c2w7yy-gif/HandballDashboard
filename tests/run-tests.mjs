@@ -156,6 +156,16 @@ const d1Coach = answerQuestion('Wer trainiert die Mannschaft?', D1P_LOGIC).text;
 check('Assistent Damen 1: Trainer Jannik Schubert', d1Coach.includes('Jannik Schubert'), d1Coach.slice(0, 90));
 const d1Next = answerQuestion('Wann ist das nächste Spiel?', D1P_LOGIC).text;
 check('Assistent Damen 1: eigener nächster Termin', D1P_LOGIC.matches.some((m) => m.status === 'upcoming' && d1Next.includes(m.dateStr)), d1Next.slice(0, 90));
+
+const hmd = teamData.buildHomeMatchday();
+check('Heimspieltag: Datum im Format "Sa, 20.12.2026"', !!hmd && /^\w+, \d{2}\.\d{2}\.\d{4}$/.test(hmd.dateStr), hmd?.dateStr ?? 'null');
+check('Heimspieltag: mind. eine Mannschaft', !!hmd && hmd.games.length >= 1, String(hmd?.games.length));
+check('Heimspieltag: alle Spiele mit Uhrzeit', !!hmd && hmd.games.every((g) => /Uhr|offen/.test(g.time)));
+check(
+  'Heimspieltag: nach Uhrzeit sortiert',
+  !!hmd && hmd.games.every((g, i, a) => i === 0 || a[i - 1].time <= g.time)
+);
+check('Heimspieltag: jede Mannschaft nur einmal', !!hmd && new Set(hmd.games.map((g) => g.teamKey)).size === hmd.games.length);
 const discipline = ask('Wie viele Zeitstrafen haben wir?');
 check('Disziplin-Antwort nennt Zeitstrafen', /zeitstrafen/i.test(discipline));
 const fallback = ask('Erzähl mir bitte irgendetwas Unbekanntes');
@@ -259,6 +269,7 @@ check('Übersicht: Countdown oder Spieltag', text().includes('Tage') || text().i
 check('Übersicht: Top-Torschützin', text().includes(WB_TOP.name), WB_TOP.name);
 check('Übersicht: Trainingszeiten', text().includes('Neckarhalle Ilvesheim'));
 check('Übersicht wB: Trainingszeit 18:30', text().includes('18:30'));
+check('Übersicht: Nächster Heimspieltag sichtbar', text().includes('Nächster Heimspieltag'));
 check(
   'Übersicht: Power-Index mit einer Nachkommastelle',
   /Relative Spielstärke[\s\S]{0,160}\d+,\d/.test(text()),
