@@ -2546,6 +2546,9 @@ export default function App() {
                 </div>
               </div>
 
+              {/* SECTION 4: SPECIAL STATS (7-METER, TORHÜTER & DISZIPLIN) – nur wB hat gepflegte Einzeldaten */}
+              {team.hasSquad && (
+              <>
               {/* SECTION 4: SPECIAL STATS (7-METER, GOALKEEPER & DISCIPLINE / FAIR PLAY) */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
@@ -2673,6 +2676,15 @@ export default function App() {
                 </div>
               </div>
 
+              </>
+              )}
+              {!team.hasSquad && (
+                <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                  <strong>7-Meter-, Torwart- und Disziplin-Statistiken liegen nur für die wB-Jugend vor.</strong>{' '}
+                  Quelle sind die offiziellen Spielberichte (PDF) bei handball4all.
+                </div>
+              )}
+
               {/* SECTION 5: LEAGUE OFFENSE VS DEFENSE BENCHMARK MATRIX */}
               <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
@@ -2780,6 +2792,8 @@ export default function App() {
                 </div>
               </div>
 
+              {team.hasSquad && (
+              <>
               {/* SECTION 6: TOP SCORERS PODIUM & SORTABLE PLAYER STATS TABLE QUICK ACCESS */}
               <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
@@ -2874,6 +2888,14 @@ export default function App() {
                   </ResponsiveContainer>
                 </div>
               </div>
+              </>
+              )}
+              {!team.hasSquad && (
+                <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                  <strong>Torschützinnen-Ranking nur für die wB-Jugend verfügbar.</strong>{' '}
+                  Einzel-Tore pro Spielerin stehen nur in den offiziellen Spielberichten (PDF) bei handball4all.
+                </div>
+              )}
 
             </div>
           )}

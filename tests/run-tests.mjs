@@ -384,6 +384,17 @@ check(
   text().includes('Letzte Ergebnisse') && !text().includes('Emma Wittmann'),
   text().slice(0, 120)
 );
+await click('Statistiken & Analyse');
+check(
+  'Wechsel Damen 1: Analyse ohne wB-Spielerinnen',
+  !text().includes('Emma Wittmann') && !text().includes('75,6%'),
+  'Emma/75,6% gefunden'
+);
+check(
+  'Wechsel Damen 1: Hinweis auf fehlende Einzeldaten',
+  text().includes('nur für die wB-Jugend'),
+  text().slice(0, 160)
+);
 await click('Tabelle & Liga');
 check('Wechsel Damen 1: Kategorie im Header', text().includes('Damen 1'), text().slice(0, 110));
 check('Wechsel Damen 1: Frauen-Bezirksoberliga', text().includes('Frauen Bezirksoberliga'));
@@ -410,6 +421,12 @@ check('Zurück zu wB: Tabelle wieder da', !!buttonByText('Tabelle & Liga'));
 await click('Tabelle & Liga');
 check('Zurück zu wB: 10 Teams', document.querySelectorAll('table tbody tr').length === 10, String(document.querySelectorAll('table tbody tr').length));
 check('Zurück zu wB: Spitzenreiter Rhein-Neckar Löwen', text().includes('Rhein-Neckar Löwen'));
+await click('Statistiken & Analyse');
+check(
+  'Zurück zu wB: Spielerinnen-Daten wieder da',
+  text().includes('Emma Wittmann') && text().includes('75,6%'),
+  text().slice(0, 120)
+);
 
 // H) Dark Mode
 const themeButton = buttons().find((b) => (b.getAttribute('title') || '').includes('dunklen'));
