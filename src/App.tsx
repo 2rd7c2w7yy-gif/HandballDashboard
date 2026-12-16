@@ -69,7 +69,6 @@ import {
   TEAM_OPTIONS,
   DEFAULT_TEAM_KEY,
   buildTeamProfile,
-  buildTeamAnswer,
   teamStatusReport,
   formatFetchedAt,
   SNAPSHOT_INFO,
@@ -161,7 +160,7 @@ export default function App() {
   const [chatHistory, setChatHistory] = useState([
     {
       role: 'assistant',
-      text: 'Hallo! Ich beantworte Fragen zur weiblichen B-Jugend der JSG Ilvesheim/Ladenburg direkt aus den hinterlegten Saisondaten – ohne externe Dienste. Frag mich nach Tabelle, Torschützinnen, Form, Siebenmetern, Trainingszeiten oder dem nächsten Spiel.',
+      text: `Hallo! Ich beantworte Fragen zur aktuell ausgewählten Mannschaft (${team.info.category}) direkt aus den hinterlegten Saisondaten – ohne externe Dienste. Frag mich nach Tabelle, Torschützen, Form, Siebenmetern, Trainingszeiten, Trainerteam oder dem nächsten Spiel.`,
       sources: []
     }
   ]);
@@ -772,7 +771,7 @@ export default function App() {
     setChatHistory(prev => [...prev, { role: 'user', text: queryText, sources: [] }]);
 
     window.setTimeout(() => {
-      const { text, sources } = team.hasSquad ? answerQuestion(queryText) : buildTeamAnswer(team, queryText);
+      const { text, sources } = answerQuestion(queryText, team);
       setChatHistory(prev => [...prev, { role: 'assistant', text, sources }]);
       setIsAsking(false);
     }, 250);
@@ -1699,7 +1698,7 @@ export default function App() {
                   </h2>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
                     {team.info.coaches.length > 0 && (
-                      <>Trainerinnen: <strong>{team.info.coaches.join(' & ')}</strong></>
+                      <>Trainerteam: <strong>{team.info.coaches.join(' & ')}</strong></>
                     )}
                   </span>
                 </div>

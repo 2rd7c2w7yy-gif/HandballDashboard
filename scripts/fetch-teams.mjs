@@ -38,20 +38,21 @@ const JSG_TEAMS = [
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Trainingszeiten von der Mannschaftsseite des Stammvereins (SpVgg Ilvesheim). */
-async function fetchTrainingPage(slug) {
+/** Mannschaftsseite des Stammvereins (SpVgg Ilvesheim): Trainingszeiten + Trainer:innen. */
+async function fetchClubPage(slug) {
   try {
     const res = await fetch(`https://www.handball-ilvesheim.de/mannschaften/${slug}/`, {
       headers: { 'User-Agent': 'Mozilla/5.0 (HandballDashboard Datenabgleich)' },
     });
     if (!res.ok) return null;
-    return parseTrainingTimes(await res.text());
+    const html = await res.text();
+    return { training: parseTrainingTimes(html), coaches: parseCoaches(html) };
   } catch {
     return null;
   }
 }
 
-import { fetchReportText, parseRoster, aggregateSquad, pickJsgSide, parseTrainingTimes } from './report-parser.mjs';
+import { fetchReportText, parseRoster, aggregateSquad, pickJsgSide, parseTrainingTimes, parseCoaches } from './report-parser.mjs';
 
 async function fetchLeague(leagueId) {
   const url = `${API}?cmd=ps&og=${ORG_ID}&cl=${leagueId}&ca=1`;
@@ -190,9 +191,11 @@ async function main() {
       const squad = aggregateSquad(rosterEntries);
       const squadGoals = squad.reduce((a, p) => a + p.goals, 0);
 
-      // Trainingszeiten der Mannschaft von der Vereinsseite holen
+      // Trainingszeiten und Trainer:innen der Mannschaft von der Vereinsseite holen
       const prevTeam = previous?.teams?.find((t) => t.key === team.key);
-      const training = (await fetchTrainingPage(team.slug)) ?? prevTeam?.training ?? [];
+      const club = await fetchClubPage(team.slug);
+      const training = club?.training ?? prevTeam?.training ?? [];
+      const coaches = club?.coaches ?? prevTeam?.coaches ?? [];
 
       teams.push({
         ...team,
@@ -203,6 +206,7 @@ async function main() {
         reportCount: reportGames.length,
         squadGoalSum: squadGoals,
         training,
+        coaches,
       });
 
       console.log(
@@ -222,10 +226,11 @@ async function main() {
           reportCount: previous?.teams?.find((t) => t.key === team.key)?.reportCount ?? 0,
           squadGoalSum: previous?.teams?.find((t) => t.key === team.key)?.squadGoalSum ?? 0,
           training: previous?.teams?.find((t) => t.key === team.key)?.training ?? [],
+          coaches: previous?.teams?.find((t) => t.key === team.key)?.coaches ?? [],
         });
       } else {
         leagues[team.leagueId] = { id: team.leagueId, name: null, shortName: null, district: null, round: null, updated: null, standings: [], games: [], error: String(err.message ?? err) };
-        teams.push({ ...team, leagueName: null, district: null, hasTable: false, squad: [], reportCount: 0, squadGoalSum: 0, training: [] });
+        teams.push({ ...team, leagueName: null, district: null, hasTable: false, squad: [], reportCount: 0, squadGoalSum: 0, training: [], coaches: [] });
       }
     }
     await sleep(400);

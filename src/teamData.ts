@@ -86,6 +86,7 @@ type RawTeam = {
   reportCount?: number;
   squadGoalSum?: number;
   training?: { day: string; time: string; venue: string }[];
+  coaches?: string[];
 };
 
 type Snapshot = {
@@ -572,7 +573,7 @@ function buildProfile(team: RawTeam): TeamProfile {
       league: `${league.district ?? 'Rhein-Neckar'} – ${league.name ?? team.leagueName ?? 'Liga'}`,
       season: seasonFromRound(league.round),
       federation: FEDERATION,
-      coaches: team.key === 'wB' ? COACHES_WB : [],
+      coaches: team.coaches?.length ? team.coaches : team.key === 'wB' ? COACHES_WB : [],
     },
     hasTable: standings.length > 0,
     squad: team.squad ?? [],

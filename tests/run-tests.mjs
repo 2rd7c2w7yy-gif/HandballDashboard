@@ -148,6 +148,14 @@ check('Torschützinnen-Antwort nennt deren Tore', scorers.includes(String(WB_TOP
 const training = ask('Wo ist das Training?');
 check('Training nennt Neckarhalle', training.includes('Neckarhalle'));
 check('Training nennt Lobdengauhalle', training.includes('Lobdengauhalle'));
+
+const D1P_LOGIC = teamData.buildTeamProfile('d1');
+const d1Training = answerQuestion('Wo ist das Training?', D1P_LOGIC).text;
+check('Assistent Damen 1: Training 20:00 statt wB 18:30', d1Training.includes('20:00') && !d1Training.includes('18:30'), d1Training.slice(0, 90));
+const d1Coach = answerQuestion('Wer trainiert die Mannschaft?', D1P_LOGIC).text;
+check('Assistent Damen 1: Trainer Jannik Schubert', d1Coach.includes('Jannik Schubert'), d1Coach.slice(0, 90));
+const d1Next = answerQuestion('Wann ist das nächste Spiel?', D1P_LOGIC).text;
+check('Assistent Damen 1: eigener nächster Termin', D1P_LOGIC.matches.some((m) => m.status === 'upcoming' && d1Next.includes(m.dateStr)), d1Next.slice(0, 90));
 const discipline = ask('Wie viele Zeitstrafen haben wir?');
 check('Disziplin-Antwort nennt Zeitstrafen', /zeitstrafen/i.test(discipline));
 const fallback = ask('Erzähl mir bitte irgendetwas Unbekanntes');

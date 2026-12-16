@@ -196,3 +196,26 @@ export function parseTrainingTimes(html) {
   }
   return out;
 }
+
+/**
+ * Parst die Trainer:innen aus dem Abschnitt zwischen "Spielklasse" und "Trainingszeiten"
+ * (z. B. "Trainer Lea Paeschke 0152/52006077 Chiara Wittmann Trainingszeiten").
+ * Telefonnummern und E-Mails dienen dabei als Trenner zwischen den Namen.
+ */
+export function parseCoaches(html) {
+  const text = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#8211;/g, '–')
+    .replace(/\s+/g, ' ');
+  const m = text.match(/Spielklasse\s+.{0,120}?Trainer\s+(.+?)\s+Trainingszeiten/i);
+  if (!m) return [];
+  return m[1]
+    .replace(/\b0\d{3}\s*\/\s*\d+\b/g, '|')
+    .replace(/\S+@\S+/g, '|')
+    .split('|')
+    .map((s) => s.replace(/^Trainer(in)?\s+/i, '').trim())
+    .filter((s) => s.length > 1);
+}
