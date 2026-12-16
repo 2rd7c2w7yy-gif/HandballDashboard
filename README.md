@@ -13,7 +13,9 @@ Rhein-Neckar Bezirksoberliga, Saison 2026/27.
 - Tabelle & Liga: Gesamt-/Heim-/Auswärts-Tabelle mit Formkurve
 - Spielplan & Ergebnisse inkl. Hallen und Google-Maps-Routen
 - Kader: sortierbare Torschützinnen-Tabelle, Trainerinnen, Trainingszeiten
-- Live-Sync & KI-Assistent (Gemini mit Google Search Grounding) sowie öffentliche Quellen
+- Status-Panel und Team-Assistent: berechnen Tabellenstand, Form, Torschützinnen und Termine
+  direkt aus den hinterlegten Daten – ohne API-Key, ohne externe Dienste, vollständig offline
+- Öffentliche Quellen (Vereins- und Verbandseiten) als Links zum Nachlesen
 
 ## Start
 
