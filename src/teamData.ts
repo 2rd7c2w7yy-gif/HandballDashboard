@@ -370,11 +370,32 @@ function buildProfile(team: RawTeam): TeamProfile {
       };
     });
 
-  // Rangverlauf: Platz der JSG nach jedem eigenen Spieltag
-  const rankHistory = gameLog.map((g) => g.jsgRankAfter || league.standings.length);
+  // Rangverlauf aller Teams nach jedem Spieltag der aktiven Mannschaft
+  // (dadurch lässt sich auch die Kurve eines Vergleichsgegners zeichnen)
+  const rankHistoryByTeam = new Map<string, number[]>(
+    (league.standings.length ? league.standings : []).map((row) => [row.team, [] as number[]])
+  );
+  for (const g of gameLog) {
+    if (!g.isoDate) {
+      for (const list of rankHistoryByTeam.values()) list.push(0);
+      continue;
+    }
+    const table = tableAsOf(league, g.isoDate, true);
+    const rankByTeam = new Map<string, number>();
+    table.forEach((row, idx) => rankByTeam.set(canonical(row.team), idx + 1));
+    const teamCount = league.standings.length || 10;
+    for (const [teamName, list] of rankHistoryByTeam) {
+      const previous = list.length ? list[list.length - 1] : teamCount;
+      // Noch kein Spiel absolviert -> ans Tabellenende (statt 0, das die Kurve verfälscht)
+      list.push(rankByTeam.get(teamName) ?? previous);
+    }
+  }
 
-  // Tabelle inkl. Heim/Auswärts-Split (aus allen Ligaspielen gerechnet)
-  const standings: StandingRow[] = (league.standings.length ? league.standings : []).map((row) => {
+  // Tabelle inkl. Heim/Auswärts-Split (aus allen Ligaspielen gerechnet).
+  // Punktgleiche Teams teilen sich den Platz – der Verband liefert die Zahl nur beim ersten.
+  let lastRank = 0;
+  const standings: StandingRow[] = (league.standings.length ? league.standings : []).map((row, idx) => {
+    lastRank = row.rank || lastRank || idx + 1;
     const own = league.games.filter((g) => isPlayed(g) && (canonical(g.home) === row.team || canonical(g.guest) === row.team));
     const split = (isHome: boolean) => {
       const games = own.filter((g) => (canonical(g.home) === row.team) === isHome);
@@ -408,7 +429,7 @@ function buildProfile(team: RawTeam): TeamProfile {
       });
 
     return {
-      rank: row.rank,
+      rank: lastRank,
       team: row.team,
       played: row.played,
       wins: row.won,
@@ -422,7 +443,7 @@ function buildProfile(team: RawTeam): TeamProfile {
       home: split(true),
       away: split(false),
       form,
-      rankHistory: /ilvesheim/i.test(row.team) ? rankHistory : [],
+      rankHistory: rankHistoryByTeam.get(row.team) ?? [],
       isJsg: jsgSide ? row.team === jsgFull : false,
     };
   });

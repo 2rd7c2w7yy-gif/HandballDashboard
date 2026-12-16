@@ -223,6 +223,18 @@ export default function App() {
   }, [nextMatch, standings]);
   const nextMatchDayNo = gameLog.length + 1;
 
+  // Liga-Größe & Rang-Kennzahlen für die Diagramme
+  const leagueSize = Math.max(standings.length, 2);
+  const rankTicks = useMemo(() => Array.from({ length: leagueSize }, (_, i) => i + 1), [leagueSize]);
+  const zoneEdges = useMemo(() => {
+    const third = leagueSize / 3;
+    return [1, 1 + third, 1 + 2 * third, leagueSize];
+  }, [leagueSize]);
+  const jsgRankSeries = jsgRow.rankHistory.filter(r => r > 0);
+  const bestRank = jsgRankSeries.length ? Math.min(...jsgRankSeries) : 0;
+  const bestRankDay = jsgRow.rankHistory.indexOf(bestRank) + 1;
+  const worstRank = jsgRankSeries.length ? Math.max(...jsgRankSeries) : 0;
+
   // Letztes Aufeinandertreffen mit dem nächsten Gegner (für den Head-to-Head-Kasten)
   const previousMeeting = useMemo(() => {
     if (!nextOpponentRow) return null;
@@ -698,7 +710,13 @@ export default function App() {
   useEffect(() => {
     setLiveReport({ text: teamStatusReport(team), sources: buildStatusSources() });
     setLastSyncTime(nowLabel());
-    setCompareOpponent(team.standings[3]?.team ?? 'none');
+    // Vergleichsteam vorbelegen: ein Team aus dem Mittelfeld, nie die eigene Mannschaft
+    const comparisonCandidates = team.standings.filter(t => !t.isJsg);
+    setCompareOpponent(
+      comparisonCandidates[Math.min(3, Math.max(comparisonCandidates.length - 1, 0))]?.team ??
+        comparisonCandidates[0]?.team ??
+        'none'
+    );
     setMatchFilter('all');
     setStatsScope('all');
     setTableViewMode('all');
@@ -1406,9 +1424,9 @@ export default function App() {
                   <div className="h-52 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={rankTimelineData} margin={{ top: 10, right: 14, left: -20, bottom: 0 }}>
-                        <ReferenceArea y1={1} y2={3.5} fill="#10b981" fillOpacity={0.07} />
-                        <ReferenceArea y1={3.5} y2={7.5} fill="#3b82f6" fillOpacity={0.05} />
-                        <ReferenceArea y1={7.5} y2={10} fill="#ef4444" fillOpacity={0.06} />
+                        <ReferenceArea y1={zoneEdges[0]} y2={zoneEdges[1]} fill="#10b981" fillOpacity={0.07} />
+                        <ReferenceArea y1={zoneEdges[1]} y2={zoneEdges[2]} fill="#3b82f6" fillOpacity={0.05} />
+                        <ReferenceArea y1={zoneEdges[2]} y2={zoneEdges[3]} fill="#ef4444" fillOpacity={0.06} />
                         <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#1e293b' : '#e2e8f0'} />
                         <XAxis
                           dataKey="shortLabel"
@@ -1416,15 +1434,28 @@ export default function App() {
                         />
                         <YAxis
                           reversed={true}
-                          domain={[1, 10]}
-                          ticks={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
+                          domain={[1, leagueSize]}
+                          ticks={rankTicks}
                           tick={{ fontSize: 11, fill: darkMode ? '#94a3b8' : '#475569' }}
                         />
                         <Tooltip content={<CustomRankTimelineTooltip />} />
+                        <Legend wrapperStyle={{ fontSize: '11px' }} />
+                        {compareOpponent !== 'none' && (
+                          <Line
+                            type="monotone"
+                            dataKey="compRank"
+                            name={rankTimelineData[0]?.compName ?? 'Vergleich'}
+                            stroke="#2563eb"
+                            strokeWidth={2}
+                            strokeDasharray="5 4"
+                            dot={{ r: 3, fill: '#2563eb' }}
+                            activeDot={{ r: 5 }}
+                          />
+                        )}
                         <Line
                           type="monotone"
                           dataKey="jsgRank"
-                          name="JSG Tabellenplatz"
+                          name={team.shortName}
                           stroke="#dc2626"
                           strokeWidth={3}
                           dot={{ r: 4.5, fill: '#dc2626', stroke: '#ffffff', strokeWidth: 1.5 }}
@@ -1434,7 +1465,9 @@ export default function App() {
                     </ResponsiveContainer>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                    <span>Bestwert: <strong className="text-slate-800 dark:text-slate-200">Platz 2 (ST 1)</strong></span>
+                    <span>
+                      Bestwert: <strong className="text-slate-800 dark:text-slate-200">Platz {bestRank} (ST {bestRankDay})</strong>
+                    </span>
                     <span>
                       Aktuell auf <strong className="text-red-600 dark:text-red-400">Platz {jsgRow.rank} (ST {gameLog.length})</strong>
                     </span>
@@ -1859,13 +1892,13 @@ export default function App() {
                     {/* Zone Legend Pills */}
                     <div className="mt-3 mb-2 flex flex-wrap items-center gap-2 text-[11px]">
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500" /> Platz 1–3: Spitzengruppe
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" /> Platz 1–{Math.round(zoneEdges[1] - 1)}: Spitzengruppe
                       </span>
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/50">
-                        <span className="w-2 h-2 rounded-full bg-blue-500" /> Platz 4–7: Mittelfeld
+                        <span className="w-2 h-2 rounded-full bg-blue-500" /> Platz {Math.round(zoneEdges[1])}–{Math.round(zoneEdges[2] - 1)}: Mittelfeld
                       </span>
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/50">
-                        <span className="w-2 h-2 rounded-full bg-rose-500" /> Platz 8–10: Unteres Drittel
+                        <span className="w-2 h-2 rounded-full bg-rose-500" /> Platz {Math.round(zoneEdges[2])}–{leagueSize}: Unteres Drittel
                       </span>
                     </div>
 
@@ -1874,9 +1907,9 @@ export default function App() {
                       <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={rankTimelineData} margin={{ top: 12, right: 18, left: -12, bottom: 5 }}>
                           {/* Background League Zones */}
-                          <ReferenceArea y1={1} y2={3.5} fill="#10b981" fillOpacity={darkMode ? 0.1 : 0.08} />
-                          <ReferenceArea y1={3.5} y2={7.5} fill="#3b82f6" fillOpacity={darkMode ? 0.08 : 0.06} />
-                          <ReferenceArea y1={7.5} y2={10} fill="#f43f5e" fillOpacity={darkMode ? 0.1 : 0.07} />
+                          <ReferenceArea y1={zoneEdges[0]} y2={zoneEdges[1]} fill="#10b981" fillOpacity={darkMode ? 0.1 : 0.08} />
+                          <ReferenceArea y1={zoneEdges[1]} y2={zoneEdges[2]} fill="#3b82f6" fillOpacity={darkMode ? 0.08 : 0.06} />
+                          <ReferenceArea y1={zoneEdges[2]} y2={zoneEdges[3]} fill="#f43f5e" fillOpacity={darkMode ? 0.1 : 0.07} />
 
                           <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#1e293b' : '#e2e8f0'} />
                           <XAxis
@@ -1885,8 +1918,8 @@ export default function App() {
                           />
                           <YAxis
                             reversed={true}
-                            domain={[1, 10]}
-                            ticks={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
+                            domain={[1, leagueSize]}
+                            ticks={rankTicks}
                             tickFormatter={v => `#${v}`}
                             tick={{ fontSize: 11, fill: darkMode ? '#cbd5e1' : '#334155', fontWeight: 700 }}
                           />
@@ -1909,7 +1942,7 @@ export default function App() {
                           <Line
                             type="monotone"
                             dataKey="jsgRank"
-                            name="JSG Ilvesheim/Ladenburg"
+                            name={team.shortName}
                             stroke="#dc2626"
                             strokeWidth={3.5}
                             dot={{ r: 5, fill: '#dc2626', stroke: '#ffffff', strokeWidth: 2 }}
@@ -1924,15 +1957,15 @@ export default function App() {
                   <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-2 text-xs">
                     <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                       <span className="text-slate-500 block text-[11px]">Höchste Platzierung</span>
-                      <strong className="text-emerald-600 dark:text-emerald-400 text-sm">Platz 2 (ST 1)</strong>
+                      <strong className="text-emerald-600 dark:text-emerald-400 text-sm">Platz {bestRank} (ST {bestRankDay})</strong>
                     </div>
                     <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                       <span className="text-slate-500 block text-[11px]">Saison-Korridor</span>
-                      <strong className="text-slate-900 dark:text-white text-sm">Platz 4 – 7</strong>
+                      <strong className="text-slate-900 dark:text-white text-sm">Platz {bestRank} – {worstRank}</strong>
                     </div>
                     <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                      <span className="text-slate-500 block text-[11px]">Aktuell (nach ST 10)</span>
-                      <strong className="text-red-600 dark:text-red-400 text-sm">Platz 6 (8:12 Pkt)</strong>
+                      <span className="text-slate-500 block text-[11px]">Aktuell (nach ST {gameLog.length})</span>
+                      <strong className="text-red-600 dark:text-red-400 text-sm">Platz {jsgRow.rank} ({jsgRow.ptsPlus}:{jsgRow.ptsMinus} Pkt)</strong>
                     </div>
                   </div>
                 </div>

@@ -297,6 +297,26 @@ await click(nameTh);
 await click('Statistiken & Analyse');
 check('Analyse: Verlaufs-Chart', text().includes('Tabellenposition im Saisonverlauf'));
 check('Analyse: Power-Index Chart', text().includes('Relative Spielstärke (Power-Index) im Zeitverlauf'));
+const compareSelect = [...document.querySelectorAll('select')].find(
+  (s) => [...s.options].some((o) => o.value === 'none')
+);
+check(
+  'Analyse: Vergleichsteam ist vorbelegt',
+  !!compareSelect && compareSelect.value !== 'none',
+  compareSelect ? compareSelect.value : 'kein Vergleichs-Select'
+);
+const legendTexts = [...document.querySelectorAll('.recharts-legend-item-text')].map((n) => n.textContent || '');
+const compareRow = WB.standings.find((t) => t.team === compareSelect?.value);
+check(
+  'Analyse: Gegner hat Rangverlauf-Daten (Kurve zeichenbar)',
+  !!compareRow && compareRow.rankHistory.filter((r) => r > 0).length >= 2,
+  compareRow ? compareRow.team + ': ' + compareRow.rankHistory.join(',') : 'kein Team gefunden'
+);
+check(
+  'Analyse: Gegner-Kurve hat eigenen Legenden-Eintrag',
+  legendTexts.includes(WB.shortName) && legendTexts.some((t) => t !== WB.shortName && t.length > 2),
+  legendTexts.join(' | ')
+);
 check('Analyse: KPI Ø Tore', text().includes('Ø Tore / Spiel'));
 check('Analyse: Formel-Details zunächst zu', !text().includes('Praxis-Beispiel ST 9'));
 await click('Formel & Methodik');
