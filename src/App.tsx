@@ -743,7 +743,7 @@ export default function App() {
     { id: 'overview', label: 'Übersicht', icon: Activity },
     ...(team.hasTable
       ? [
-          { id: 'analytics', label: 'Statistiken & Analyse', icon: BarChart3, badge: 'NEU' as const },
+          { id: 'analytics', label: 'Statistiken & Analyse', icon: BarChart3 },
           { id: 'standings', label: 'Tabelle & Liga', icon: Trophy },
         ]
       : []),
@@ -966,41 +966,18 @@ export default function App() {
                       {team.key.toUpperCase()}
                     </span>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                        JSG Ilvesheim/Ladenburg
+                        {team.info.name}
                       </h1>
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300 border border-red-200 dark:border-red-800/60">
                         {team.info.category}
                       </span>
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                      {team.info.league} • {team.info.season} • Sport-Analytics Dashboard
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {team.info.league}
                     </p>
-
-                    {/* Auswahl aller JSG-Mannschaften */}
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <Users className="w-4 h-4 text-red-600 flex-shrink-0" />
-                      <label htmlFor="team-select" className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Mannschaft
-                      </label>
-                      <select
-                        id="team-select"
-                        value={teamKey}
-                        onChange={(e) => setTeamKey(e.target.value)}
-                        className="text-xs sm:text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer"
-                      >
-                        {TEAM_LIST.map(t => (
-                          <option key={t.key} value={t.key}>
-                            {t.name} · {t.leagueName ?? 'ohne Liga'}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Daten: {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)}
-                      </span>
-                    </div>
                   </div>
                 </div>
 
@@ -1014,36 +991,32 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Right Action Controls: Live Sync Button & Status */}
-              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3">
-                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-3 py-2 rounded-lg border border-slate-200/70 dark:border-slate-700/60">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isSyncing ? 'bg-amber-400' : 'bg-emerald-400'}`} />
-                    <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isSyncing ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-                  </span>
-                  <span className="truncate max-w-[230px] sm:max-w-none">
-                    Stand: <strong className="text-slate-700 dark:text-slate-200">{lastSyncTime}</strong>
-                  </span>
-                </div>
+              {/* Mannschafts-Auswahl & Theme */}
+              <div className="flex items-center justify-between lg:justify-end gap-2">
+                <label htmlFor="team-select" className="sr-only">
+                  Mannschaft auswählen
+                </label>
+                <select
+                  id="team-select"
+                  value={teamKey}
+                  onChange={(e) => setTeamKey(e.target.value)}
+                  title={team.info.league}
+                  className="text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer"
+                >
+                  {TEAM_LIST.map(t => (
+                    <option key={t.key} value={t.key}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <button
-                    onClick={handleLiveSync}
-                    disabled={isSyncing}
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 active:scale-[0.99] shadow-md shadow-red-600/20 disabled:opacity-60 transition cursor-pointer"
-                  >
-                    <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-                    <span>{isSyncing ? 'Status wird berechnet...' : 'Status neu berechnen'}</span>
-                  </button>
-
-                  <button
-                    onClick={() => setDarkMode(!darkMode)}
-                    className="hidden lg:inline-flex p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-                    title={darkMode ? 'Zum hellen Design wechseln' : 'Zum dunklen Design wechseln'}
-                  >
-                    {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
-                  </button>
-                </div>
+                <button
+                  onClick={() => setDarkMode(!darkMode)}
+                  className="hidden lg:inline-flex p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+                  title={darkMode ? 'Zum hellen Design wechseln' : 'Zum dunklen Design wechseln'}
+                >
+                  {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
+                </button>
               </div>
 
             </div>
@@ -1264,7 +1237,7 @@ export default function App() {
                       </div>
                     ) : (
                       <div className="px-3.5 py-2 rounded-xl bg-emerald-600/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200">
-                        Spieltag erreicht – Klicke oben auf Live-Sync für das Ergebnis!
+                        Spieltag erreicht – Ergebnisse im Tab „Live-Sync & Quellen“
                       </div>
                     )}
                   </div>
@@ -1468,9 +1441,6 @@ export default function App() {
                         <Trophy className="w-5 h-5 text-blue-700 dark:text-blue-400" />
                         Tabellenausschnitt {team.shortName}
                       </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Plätze 4 bis 9 • Inklusive Formkurve der letzten 5 Spiele
-                      </p>
                     </div>
                     <button
                       onClick={() => setActiveTab('standings')}
@@ -1789,9 +1759,6 @@ export default function App() {
                           <LineChartIcon className="w-5 h-5 text-red-600" />
                           Tabellenposition im Saisonverlauf (ST 1 – {gameLog.length})
                         </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          Platz 1 oben bis Platz 10 unten • Hover über einen Spieltag für Trend, Punkte & Ergebnis
-                        </p>
                       </div>
 
                       {/* Opponent Comparison Dropdown */}
@@ -1909,9 +1876,6 @@ export default function App() {
                           <Gauge className="w-5 h-5 text-blue-700 dark:text-blue-400" />
                           Relative Spielstärke (Power-Index) im Zeitverlauf
                         </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          Berechnet aus den <strong>letzten 2 Spielergebnissen</strong> & der <strong>relativen Tabellenposition der Gegnerinnen</strong>
-                        </p>
                       </div>
 
                       {/* Weighting Switcher 50/50 vs 60/40 */}
@@ -2250,9 +2214,6 @@ export default function App() {
                         <TrendingUp className="w-5 h-5 text-red-600" />
                         Spiel-für-Spiel Torverlauf & Tordifferenz ({statsScope === 'all' ? 'Alle 10 Saisonspiele' : statsScope === 'home' ? '5 Heimspiele' : '5 Auswärtsspiele'})
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Grüne Linie = JSG-Tore • Rote Linie = Gegentore • Balken = Tordifferenz pro Partie (Hover für Details)
-                      </p>
                     </div>
                   </div>
 
@@ -2488,9 +2449,6 @@ export default function App() {
                         <Crosshair className="w-5 h-5 text-red-600" />
                         7-Meter-Bilanz & Torhüter-Quote
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Strafwurf-Effizienz im Angriff & gehaltene 7-Meter
-                      </p>
                     </div>
                     <span className="px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                       +4,4% über Liga-Ø
@@ -2546,9 +2504,6 @@ export default function App() {
                           <Shield className="w-5 h-5 text-blue-700 dark:text-blue-400" />
                           Disziplin & Fair-Play-Übersicht
                         </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Zeitstrafen & Karten der JSG im Vergleich zum Ligadurchschnitt
-                        </p>
                       </div>
                       <span className="px-2.5 py-1 rounded-lg text-xs font-black bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200">
                         Fair-Play Top 3
@@ -2608,9 +2563,6 @@ export default function App() {
                       <Percent className="w-5 h-5 text-red-600" />
                       Liga-Benchmark: Angriffsstärke vs. Abwehrstärke aller 10 Teams
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      X-Achse: Ø Erzielte Tore/Spiel • Y-Achse: Ø Gegentore/Spiel (gestrichelte Linien = Ligadurchschnitt {String(leagueAvgGoals).replace('.', ',')} Tore)
-                    </p>
                   </div>
                   <div className="flex items-center gap-3 text-xs font-bold">
                     <span className="inline-flex items-center gap-1.5 text-red-600">
@@ -2716,11 +2668,8 @@ export default function App() {
                   <div>
                     <h3 className="text-base sm:text-lg font-extrabold flex items-center gap-2">
                       <Medal className="w-5 h-5 text-amber-500" />
-                      Torschützinnen-Ranking der JSG Ilvesheim/Ladenburg (Feldtore + 7m-Tore)
+                      Torschützinnen-Ranking von {team.shortName}
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Aufschlüsselung aller 252 Saisontreffer nach Feldtoren (218) und verwandelten Siebenmetern (34)
-                    </p>
                   </div>
                   <button
                     onClick={() => setActiveTab('squad')}
@@ -2820,9 +2769,6 @@ export default function App() {
                     <h2 className="text-xl sm:text-2xl font-extrabold mt-0.5">
                       {team.info.league}
                     </h2>
-                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                      Umschaltbare Ansicht: Gesamt-, Heim- und Auswärtstabelle inkl. S/U/N, Ø Tore/Spiel & Formkurve
-                    </p>
                   </div>
 
                   {/* Table View Switcher: Gesamt / Heim / Auswärts */}
@@ -2979,9 +2925,6 @@ export default function App() {
                       <Calendar className="w-6 h-6 text-red-600" />
                       Spielplan, Termine & Saisonergebnisse 2026/27
                     </h2>
-                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                      Alle Begegnungen inkl. Halbzeitständen, Hallen und Kurz-Spielberichten der weiblichen B-Jugend
-                    </p>
                   </div>
 
                   {/* Filter Buttons */}
@@ -3129,9 +3072,6 @@ export default function App() {
                       <Users className="w-6 h-6 text-blue-700 dark:text-blue-400" />
                       Kader, Torschützinnen & Disziplin-Tabelle
                     </h2>
-                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                      Klicke auf eine beliebige Spaltenüberschrift zum Sortieren (Tore, Feldtore, 7m-Quote, Ø Tore/Sp., Strafen)
-                    </p>
                   </div>
 
                   {/* Player Search Input */}
@@ -3310,9 +3250,6 @@ export default function App() {
                     <MapPin className="w-6 h-6 text-red-600" />
                     Trainingszeiten & Heimhallen
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                    Reguläre Hallenzeiten in Ilvesheim und Ladenburg mit direkter Google-Maps-Routenplanung
-                  </p>
                 </div>
 
                 <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -3397,9 +3334,6 @@ export default function App() {
                             Live-Status & Datenabgleich
                           </h2>
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          Berechnet Tabellenstand, Form und nächstes Spiel direkt aus dem Datenmodell – ohne externe Dienste
-                        </p>
                       </div>
 
                       <button
@@ -3465,9 +3399,6 @@ export default function App() {
                       <Sparkles className="w-5 h-5 text-blue-700 dark:text-blue-400" />
                       JSG Team-Assistent
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Stelle Fragen zu Statistiken, Tabelle, Gegnern oder Hallen
-                    </p>
                   </div>
 
                   {/* Quick Prompt Chips */}
@@ -3606,12 +3537,14 @@ export default function App() {
         </main>
 
         {/* FOOTER */}
-        <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div>
-            <strong>{team.info.name}</strong> • {team.info.category} Sport-Analytics Dashboard ({team.info.clubs})
-          </div>
-          <div>
-            Daten: handball4all-Snapshot vom {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)}
+        <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 border-t border-slate-200 dark:border-slate-800/80 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+            <span>
+              <strong>{team.info.name}</strong> · {team.info.category}
+            </span>
+            <span>
+              Daten: handball4all-Snapshot vom {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)}
+            </span>
           </div>
         </footer>
 

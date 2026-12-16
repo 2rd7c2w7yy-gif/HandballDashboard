@@ -242,7 +242,7 @@ check(
 );
 check(
   'Übersicht: Snapshot-Zeitstempel sichtbar',
-  /Daten: \d{2}\.\d{2}\.\d{4}/.test(text())
+  /Daten: handball4all-Snapshot vom \d{2}\.\d{2}\.\d{4}/.test(text())
 );
 
 // B) Tabelle & Liga
@@ -358,7 +358,7 @@ await setSelect(teamSelect, 'h2');
 await click('Tabelle & Liga');
 check('Wechsel Herren 2: Kategorie im Header', text().includes('Herren 2'), text().slice(0, 110));
 check('Wechsel Herren 2: Männer-Bezirksklasse', text().includes('Männer 2. Bezirksklasse'));
-check('Wechsel Herren 2: Verein SpVgg Ilvesheim', text().includes('SpVgg Ilvesheim'));
+check('Wechsel Herren 2: Verein Spvgg Ilvesheim in der Tabelle', text().includes('Spvgg Ilvesheim'));
 check('Wechsel Herren 2: Tabelle mit 8 Teams', document.querySelectorAll('table tbody tr').length === 8, String(document.querySelectorAll('table tbody tr').length));
 
 await click('Kader & Torschützinnen');
