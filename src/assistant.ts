@@ -188,7 +188,7 @@ Frag mich zum Beispiel nach:
     return {
       text: `**Relative Spielstärke (Power-Index):** aktuell **${de(latest.rss)} / 100** (${latest.shortLabel}), Trend ${delta >= 0 ? '+' : ''}${de(delta)} gegenüber dem Vorspieltag. Ligaschnitt ist 50.
 
-Form der letzten 5 Spiele: **${(jsg?.form ?? []).join(' – ')}** → ${sum((jsg?.form ?? []).map(pointsOf))} von 10 Punkten.
+Form der letzten ${(jsg?.form ?? []).length} Spiele: **${(jsg?.form ?? []).join(' – ')}** → ${sum((jsg?.form ?? []).map(pointsOf))} von ${(jsg?.form ?? []).length * 2} Punkten.
 
 Der Index kombiniert Tordifferenz, Sieg/Niederlage-Bonus und die Tabellenposition der Gegner; dadurch wird ein Sieg gegen ein schwaches Team schwächer gewertet als ein knappes Spiel gegen die Spitze.`,
       sources,

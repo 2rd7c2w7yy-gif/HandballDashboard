@@ -70,6 +70,7 @@ import {
   DEFAULT_TEAM_KEY,
   buildTeamProfile,
   buildHomeMatchday,
+  buildUpcomingHomeGames,
   teamStatusReport,
   formatFetchedAt,
   SNAPSHOT_INFO,
@@ -126,6 +127,7 @@ export default function App() {
   const [teamKey, setTeamKey] = useState(DEFAULT_TEAM_KEY);
   const team = useMemo(() => buildTeamProfile(teamKey), [teamKey]);
   const homeMatchday = useMemo(() => buildHomeMatchday(), []);
+  const upcomingHomeGames = useMemo(() => buildUpcomingHomeGames(), []);
   const standings = team.standings;
   const matches = team.matches;
   const gameLog = team.gameLog;
@@ -166,6 +168,18 @@ export default function App() {
       sources: []
     }
   ]);
+
+  // Chat-Begrüßung bei Mannschaftswechsel auf die neue Kategorie aktualisieren
+  useEffect(() => {
+    setChatHistory([
+      {
+        role: 'assistant',
+        text: `Hallo! Ich beantworte Fragen zur aktuell ausgewählten Mannschaft (${team.info.category}) direkt aus den hinterlegten Saisondaten – ohne externe Dienste. Frag mich nach Tabelle, Torschützen, Form, Siebenmetern, Trainingszeiten, Trainerteam oder dem nächsten Spiel.`,
+        sources: []
+      }
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamKey]);
 
   // Countdown Timer Effect – rechnet bei jedem Mannschaftswechsel neu
   useEffect(() => {
@@ -850,7 +864,7 @@ export default function App() {
   const maxGoals = Math.max(...standings.map(s => Math.max(s.goalsFor, s.goalsAgainst)), 350);
 
   // Custom Tooltip 1: Tabellenposition im Saisonverlauf (ST 1 - 10)
-  const CustomRankTimelineTooltip = ({ active, payload }) => {
+  const CustomRankTimelineTooltip = ({ active, payload }: { active?: boolean; payload?: any[] }) => {
     if (!active || !payload || !payload.length) return null;
     const d = payload[0].payload;
     return (
@@ -901,7 +915,7 @@ export default function App() {
   };
 
   // Custom Tooltip 2: Relative Spielstärke (Power-Index) im Zeitverlauf
-  const CustomRelativeStrengthTooltip = ({ active, payload }) => {
+  const CustomRelativeStrengthTooltip = ({ active, payload }: { active?: boolean; payload?: any[] }) => {
     if (!active || !payload || !payload.length) return null;
     const d = payload[0].payload;
     return (
@@ -973,7 +987,7 @@ export default function App() {
   };
 
   // Custom Tooltip for Match Trend Chart
-  const CustomGameTooltip = ({ active, payload }) => {
+  const CustomGameTooltip = ({ active, payload }: { active?: boolean; payload?: any[] }) => {
     if (!active || !payload || !payload.length) return null;
     const g = payload[0].payload;
     return (
@@ -1001,7 +1015,7 @@ export default function App() {
   };
 
   // Custom Tooltip for League Scatter Plot
-  const CustomScatterTooltip = ({ active, payload }) => {
+  const CustomScatterTooltip = ({ active, payload }: { active?: boolean; payload?: any[] }) => {
     if (!active || !payload || !payload.length) return null;
     const t = payload[0].payload;
     return (
@@ -1784,6 +1798,30 @@ export default function App() {
                       </div>
                     ))}
                   </div>
+
+                  {/* Weitere kommende Heimspiele der übrigen Mannschaften */}
+                  {upcomingHomeGames.filter(g => !homeMatchday.games.some(x => x.teamKey === g.teamKey)).length > 0 && (
+                    <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+                        Weitere kommende Heimspiele (chronologisch)
+                      </h3>
+                      <div className="space-y-2">
+                        {upcomingHomeGames
+                          .filter(g => !homeMatchday.games.some(x => x.teamKey === g.teamKey))
+                          .map(g => (
+                            <div key={g.teamKey} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm">
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-bold tabular-nums text-slate-700 dark:text-slate-300 flex-shrink-0">
+                                {g.dateStr} • {g.time}
+                              </span>
+                              <span className="font-bold text-slate-900 dark:text-white">{g.teamLabel}</span>
+                              <span className="text-slate-500 dark:text-slate-400">
+                                gegen {g.opponent} · {g.venue || 'Halle offen'}
+                              </span>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

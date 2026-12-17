@@ -194,6 +194,9 @@ async function main() {
       // Trainingszeiten und Trainer:innen der Mannschaft von der Vereinsseite holen
       const prevTeam = previous?.teams?.find((t) => t.key === team.key);
       const club = await fetchClubPage(team.slug);
+      if (!club && (prevTeam?.training?.length || prevTeam?.coaches?.length)) {
+        console.warn(`  Hinweis ${team.key}: Vereinsseite nicht erreichbar – Trainingszeiten/Trainer vom letzten Stand übernommen.`);
+      }
       const training = club?.training ?? prevTeam?.training ?? [];
       const coaches = club?.coaches ?? prevTeam?.coaches ?? [];
 
