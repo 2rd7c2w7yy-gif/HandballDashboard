@@ -213,6 +213,13 @@ export default function App() {
   }), [team]);
 
   const jsgRow = useMemo(() => standings.find(t => t.isJsg) || EMPTY_ROW, [standings, EMPTY_ROW]);
+  // Tabellenausschnitt: Fenster um den eigenen Platz (immer 6 Zeilen, wenn möglich)
+  const standingsExcerpt = useMemo(() => {
+    const size = Math.min(6, standings.length);
+    const own = jsgRow.rank || 1;
+    const start = Math.min(Math.max(own - 3, 0), Math.max(standings.length - size, 0));
+    return standings.slice(start, start + size);
+  }, [standings, jsgRow.rank]);
   const opponentRow = useMemo(() => standings.find(t => t.rank === 4) || standings[3] || EMPTY_ROW, [standings, EMPTY_ROW]);
 
   // Nächstes Spiel der aktiven Mannschaft inkl. Tabellenzeile des Gegners
@@ -1591,7 +1598,7 @@ export default function App() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                        {standings.slice(3, 9).map(row => (
+                        {standingsExcerpt.map(row => (
                           <tr
                             key={row.rank}
                             className={

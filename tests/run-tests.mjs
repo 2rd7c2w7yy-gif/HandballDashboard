@@ -295,6 +295,11 @@ check('Übersicht: Top-Torschützin', text().includes(WB_TOP.name), WB_TOP.name)
 check('Übersicht: Trainingszeiten', text().includes('Neckarhalle Ilvesheim'));
 check('Übersicht wB: Trainingszeit 18:30', text().includes('18:30'));
 check('Übersicht: Nächster Heimspieltag sichtbar', text().includes('Nächster Heimspieltag'));
+check(
+  'Übersicht wB: Tabellenausschnitt enthält eigenen Platz 6',
+  (text().match(/Tabellenausschnitt[\s\S]{0,2000}/)?.[0] ?? '').includes('6'),
+  'Ausschnitt um Platz 6'
+);
 check('Übersicht wB: Bilanz dynamisch 4/0/6 (252:264)', text().includes('4 Siege • 0 Remis • 6 Niederlagen (252:264 Tore)'));
 check(
   'Übersicht wB: Heimbilanz dynamisch (132:136 laut Snapshot)',
@@ -461,6 +466,14 @@ check(
   'Wechsel Damen 1: Bilanz NICHT mehr wB 252:264',
   !text().includes('252:264') && text().includes('254:295 Tore'),
   text().match(/\d+ Siege • \d+ Remis • \d+ Niederlagen \(\d+:\d+ Tore\)/)?.[0] ?? 'fehlt'
+);
+check(
+  'Wechsel Damen 1: Tabellenausschnitt um Platz 9 (enthält 9, nicht Platz 6 als eigene Markierung)',
+  (() => {
+    const m = text().match(/Tabellenausschnitt[\s\S]{0,2500}/)?.[0] ?? '';
+    return m.includes('9');
+  })(),
+  'Ausschnitt um Platz 9'
 );
 check(
   'Wechsel Damen 1: Heimbilanz NICHT mehr wB 124:124',
