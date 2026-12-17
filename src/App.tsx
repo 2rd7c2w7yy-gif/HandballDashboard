@@ -1140,7 +1140,7 @@ export default function App() {
                     <span className="text-sm font-medium text-slate-500 dark:text-slate-400">von {standings.length}</span>
                   </div>
                   <div className="mt-2.5 flex items-center justify-between">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">Form (5 Sp.):</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">Form ({jsgRow.form.length} Sp.):</span>
                     <FormBadges formArray={jsgRow.form} />
                   </div>
                 </div>
@@ -1160,10 +1160,10 @@ export default function App() {
                     <span className="text-3xl font-black text-slate-900 dark:text-white">
                       {jsgRow.ptsPlus}:{jsgRow.ptsMinus}
                     </span>
-                    <span className="text-sm font-semibold text-red-600 dark:text-red-400">40% Siege</span>
+                    <span className="text-sm font-semibold text-red-600 dark:text-red-400">{Math.round((jsgRow.wins / Math.max(jsgRow.played, 1)) * 100)}% Siege</span>
                   </div>
                   <p className="mt-2.5 text-xs text-slate-500 dark:text-slate-400">
-                    4 Siege • 0 Remis • 6 Niederlagen (252:264 Tore)
+                    {jsgRow.wins} Siege • {jsgRow.draws} Remis • {jsgRow.losses} Niederlagen ({jsgRow.goalsFor}:{jsgRow.goalsAgainst} Tore)
                   </p>
                 </div>
 
@@ -1543,7 +1543,7 @@ export default function App() {
                   </div>
                   <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Ligaschnitt: <strong>50,0</strong> • Peak: <strong className="text-emerald-600">{fmt1(peakPowerPoint.rss)} ({peakPowerPoint.shortLabel})</strong></span>
-                    <span>Aktuell (ST 10): <strong className="text-blue-700 dark:text-blue-400">{fmt1(latestPowerPoint.rss)} / 100</strong></span>
+                    <span>Aktuell ({latestPowerPoint.shortLabel}): <strong className="text-blue-700 dark:text-blue-400">{fmt1(latestPowerPoint.rss)} / 100</strong></span>
                   </div>
                 </div>
               </div>
@@ -1640,7 +1640,7 @@ export default function App() {
                         onClick={() => setActiveTab('schedule')}
                         className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
                       >
-                        Alle 10 Spiele
+                        Alle {matches.length} Spiele
                       </button>
                     </div>
 
@@ -1680,12 +1680,12 @@ export default function App() {
 
                   <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-xs">
                     <div className="p-2 rounded-lg bg-blue-50/70 dark:bg-blue-950/40">
-                      <span className="text-slate-500 dark:text-slate-400 block">Heimbilanz (5 Sp.)</span>
-                      <strong className="text-blue-900 dark:text-blue-200">4:6 Pkt • 124:124 Tore</strong>
+                      <span className="text-slate-500 dark:text-slate-400 block">Heimbilanz ({jsgRow.home.played} Sp.)</span>
+                      <strong className="text-blue-900 dark:text-blue-200">{jsgRow.home.ptsPlus}:{jsgRow.home.ptsMinus} Pkt • {jsgRow.home.gf}:{jsgRow.home.ga} Tore</strong>
                     </div>
                     <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800/80">
-                      <span className="text-slate-500 dark:text-slate-400 block">Auswärtsbilanz (5 Sp.)</span>
-                      <strong className="text-slate-800 dark:text-slate-200">4:6 Pkt • 128:140 Tore</strong>
+                      <span className="text-slate-500 dark:text-slate-400 block">Auswärtsbilanz ({jsgRow.away.played} Sp.)</span>
+                      <strong className="text-slate-800 dark:text-slate-200">{jsgRow.away.ptsPlus}:{jsgRow.away.ptsMinus} Pkt • {jsgRow.away.gf}:{jsgRow.away.ga} Tore</strong>
                     </div>
                   </div>
                 </div>
@@ -2189,7 +2189,7 @@ export default function App() {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
                   <div>
                     <span className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
-                      Performance Analytics • Saison 2026/27
+                      Performance Analytics • {team.info.season}
                     </span>
                     <h2 className="text-xl sm:text-2xl font-extrabold mt-0.5 flex items-center gap-2">
                       <BarChart3 className="w-6 h-6 text-red-600" />
@@ -2204,8 +2204,8 @@ export default function App() {
                   <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 self-start">
                     {[
                       { id: 'all', label: 'Gesamt (10 Sp.)' },
-                      { id: 'home', label: 'Heim (5 Sp.)' },
-                      { id: 'away', label: 'Auswärts (5 Sp.)' },
+                      { id: 'home', label: `Heim (${jsgRow.home.played} Sp.)` },
+                      { id: 'away', label: `Auswärts (${jsgRow.away.played} Sp.)` },
                     ].map(scope => (
                       <button
                         key={scope.id}
@@ -2282,49 +2282,61 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <h3 className="text-sm sm:text-base font-extrabold flex items-center gap-2">
                       <Zap className="w-4 h-4 text-red-600" />
-                      Direkter Heim- vs. Auswärts-Vergleich (Neckarhalle / Lobdengauhalle vs. Auswärts)
+                      Direkter Heim- vs. Auswärts-Vergleich
                     </h3>
                     <div className="flex items-center gap-4 text-xs font-bold">
                       <span className="inline-flex items-center gap-1.5 text-blue-700 dark:text-blue-400">
-                        <span className="w-2.5 h-2.5 rounded-full bg-blue-700 dark:bg-blue-500" /> Heim (5 Spiele)
+                        <span className="w-2.5 h-2.5 rounded-full bg-blue-700 dark:bg-blue-500" /> Heim ({jsgRow.home.played} Spiele)
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-red-600 dark:text-red-400">
-                        <span className="w-2.5 h-2.5 rounded-full bg-red-600" /> Auswärts (5 Spiele)
+                        <span className="w-2.5 h-2.5 rounded-full bg-red-600" /> Auswärts ({jsgRow.away.played} Spiele)
                       </span>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {[
-                      {
-                        label: 'Punktequote (% der möglichen Punkte)',
-                        homeDisplay: '40% (4:6 Pkt)',
-                        awayDisplay: '40% (4:6 Pkt)',
-                        homeVal: 40,
-                        awayVal: 40,
-                      },
-                      {
-                        label: 'Ø Erzielte Tore pro Spiel',
-                        homeDisplay: '24,8 Tore (124)',
-                        awayDisplay: '25,6 Tore (128)',
-                        homeVal: 24.8,
-                        awayVal: 25.6,
-                      },
-                      {
-                        label: 'Ø Gegentore pro Spiel (niedriger = besser)',
-                        homeDisplay: '24,8 Gegentore (124)',
-                        awayDisplay: '28,0 Gegentore (140)',
-                        homeVal: 24.8,
-                        awayVal: 28.0,
-                      },
-                      {
-                        label: 'Tordifferenz Gesamt (Heim vs. Auswärts)',
-                        homeDisplay: '±0 Tore (124:124)',
-                        awayDisplay: '-12 Tore (128:140)',
-                        homeVal: 58,
-                        awayVal: 42,
-                      },
-                    ].map((row, idx) => {
+                    {(() => {
+                      const h = jsgRow.home;
+                      const a = jsgRow.away;
+                      const hPtsPct = Math.round((h.ptsPlus / Math.max(h.played * 2, 1)) * 100);
+                      const aPtsPct = Math.round((a.ptsPlus / Math.max(a.played * 2, 1)) * 100);
+                      const hGf = fmt1(h.gf / Math.max(h.played, 1));
+                      const aGf = fmt1(a.gf / Math.max(a.played, 1));
+                      const hGa = fmt1(h.ga / Math.max(h.played, 1));
+                      const aGa = fmt1(a.ga / Math.max(a.played, 1));
+                      const hDiff = h.gf - h.ga;
+                      const aDiff = a.gf - a.ga;
+                      return [
+                        {
+                          label: 'Punktequote (% der möglichen Punkte)',
+                          homeDisplay: `${hPtsPct}% (${h.ptsPlus}:${h.ptsMinus} Pkt)`,
+                          awayDisplay: `${aPtsPct}% (${a.ptsPlus}:${a.ptsMinus} Pkt)`,
+                          homeVal: hPtsPct,
+                          awayVal: aPtsPct,
+                        },
+                        {
+                          label: 'Ø Erzielte Tore pro Spiel',
+                          homeDisplay: `${hGf} Tore (${h.gf})`,
+                          awayDisplay: `${aGf} Tore (${a.gf})`,
+                          homeVal: h.gf / Math.max(h.played, 1),
+                          awayVal: a.gf / Math.max(a.played, 1),
+                        },
+                        {
+                          label: 'Ø Gegentore pro Spiel (niedriger = besser)',
+                          homeDisplay: `${hGa} Gegentore (${h.ga})`,
+                          awayDisplay: `${aGa} Gegentore (${a.ga})`,
+                          homeVal: h.ga / Math.max(h.played, 1),
+                          awayVal: a.ga / Math.max(a.played, 1),
+                        },
+                        {
+                          label: 'Tordifferenz Gesamt (Heim vs. Auswärts)',
+                          homeDisplay: `${hDiff >= 0 ? '+' : ''}${hDiff} Tore (${h.gf}:${h.ga})`,
+                          awayDisplay: `${aDiff >= 0 ? '+' : ''}${aDiff} Tore (${a.gf}:${a.ga})`,
+                          homeVal: 50 + hDiff,
+                          awayVal: 50 + aDiff,
+                        },
+                      ];
+                    })().map((row, idx) => {
                       const total = row.homeVal + row.awayVal;
                       const homePct = Math.round((row.homeVal / total) * 100);
                       const awayPct = 100 - homePct;
@@ -2366,7 +2378,7 @@ export default function App() {
                     <div>
                       <h3 className="text-base sm:text-lg font-extrabold flex items-center gap-2">
                         <TrendingUp className="w-5 h-5 text-red-600" />
-                        Spiel-für-Spiel Torverlauf & Tordifferenz ({statsScope === 'all' ? 'Alle 10 Saisonspiele' : statsScope === 'home' ? '5 Heimspiele' : '5 Auswärtsspiele'})
+                        Spiel-für-Spiel Torverlauf & Tordifferenz ({statsScope === 'all' ? `Alle ${scopedGames.length} Saisonspiele` : statsScope === 'home' ? `${jsgRow.home.played} Heimspiele` : `${jsgRow.away.played} Auswärtsspiele`})
                       </h3>
                     </div>
                   </div>
@@ -2720,7 +2732,7 @@ export default function App() {
               )}
               {!team.hasSquad && (
                 <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  <strong>7-Meter-, Torwart- und Disziplin-Statistiken liegen nur für die wB-Jugend vor.</strong>{' '}
+                  <strong>7-Meter-, Torwart- und Disziplin-Statistiken liegen für {team.info.category} noch nicht vor.</strong>{' '}
                   Quelle sind die offiziellen Spielberichte (PDF) bei handball4all.
                 </div>
               )}
@@ -2932,7 +2944,7 @@ export default function App() {
               )}
               {!team.hasSquad && (
                 <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  <strong>Torschützinnen-Ranking nur für die wB-Jugend verfügbar.</strong>{' '}
+                  <strong>Torschützinnen-Ranking für {team.info.category} noch nicht verfügbar.</strong>{' '}
                   Einzel-Tore pro Spielerin stehen nur in den offiziellen Spielberichten (PDF) bei handball4all.
                 </div>
               )}
@@ -3108,7 +3120,7 @@ export default function App() {
                   <div>
                     <h2 className="text-xl font-extrabold flex items-center gap-2">
                       <Calendar className="w-6 h-6 text-red-600" />
-                      Spielplan, Termine & Saisonergebnisse 2026/27
+                      Spielplan, Termine & Saisonergebnisse {team.info.season}
                     </h2>
                   </div>
 
@@ -3117,7 +3129,7 @@ export default function App() {
                     {[
                       { id: 'all', label: 'Alle Termine' },
                       { id: 'upcoming', label: 'Kommende Spiele' },
-                      { id: 'completed', label: 'Ergebnisse (10)' },
+                      { id: 'completed', label: `Ergebnisse (${matches.filter(m => m.status === 'completed').length})` },
                     ].map(f => (
                       <button
                         key={f.id}
@@ -3290,7 +3302,7 @@ export default function App() {
                           </div>
                           <div>
                             <span className="text-[11px] font-bold uppercase tracking-wider text-red-300">
-                              Trainerin wB-Jugend
+                              Trainer:in {team.info.category}
                             </span>
                             <h4 className="text-base sm:text-lg font-extrabold">{coach}</h4>
                             <p className="text-xs text-blue-200">JSG Ilvesheim/Ladenburg</p>
@@ -3663,7 +3675,7 @@ export default function App() {
                       type="text"
                       value={questionInput}
                       onChange={e => setQuestionInput(e.target.value)}
-                      placeholder="Frage zur wB-Jugend stellen..."
+                      placeholder={`Frage zu ${team.info.category} stellen...`}
                       className="flex-1 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500"
                     />
                     <button

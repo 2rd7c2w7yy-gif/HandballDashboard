@@ -270,6 +270,12 @@ check('Übersicht: Top-Torschützin', text().includes(WB_TOP.name), WB_TOP.name)
 check('Übersicht: Trainingszeiten', text().includes('Neckarhalle Ilvesheim'));
 check('Übersicht wB: Trainingszeit 18:30', text().includes('18:30'));
 check('Übersicht: Nächster Heimspieltag sichtbar', text().includes('Nächster Heimspieltag'));
+check('Übersicht wB: Bilanz dynamisch 4/0/6 (252:264)', text().includes('4 Siege • 0 Remis • 6 Niederlagen (252:264 Tore)'));
+check(
+  'Übersicht wB: Heimbilanz dynamisch (132:136 laut Snapshot)',
+  text().includes('Heimbilanz (5 Sp.)') && text().includes('4:6 Pkt • 132:136 Tore'),
+  JSON.stringify(text().match(/Heimbilanz[\s\S]{0,60}/)?.[0])
+);
 check(
   'Übersicht: Power-Index mit einer Nachkommastelle',
   /Relative Spielstärke[\s\S]{0,160}\d+,\d/.test(text()),
@@ -383,7 +389,7 @@ check(
   text().includes(WB_TOP.name)
 );
 
-const chatInput = document.querySelector('input[placeholder^="Frage zur wB-Jugend"]');
+const chatInput = document.querySelector('input[placeholder^="Frage zu "]');
 await setInput(chatInput, 'Wie ist die 7m-Quote?');
 const form = document.querySelector('form');
 await act(async () => { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); });
@@ -425,6 +431,16 @@ check(
   'Wechsel Damen 1: Trainingszeit 20:00 Uhr statt 18:30',
   text().includes('20:00') && !text().includes('18:30'),
   text().match(/\d{2}:\d{2}/g)?.slice(0, 4).join(' ')
+);
+check(
+  'Wechsel Damen 1: Bilanz NICHT mehr wB 252:264',
+  !text().includes('252:264') && text().includes('254:295 Tore'),
+  text().match(/\d+ Siege • \d+ Remis • \d+ Niederlagen \(\d+:\d+ Tore\)/)?.[0] ?? 'fehlt'
+);
+check(
+  'Wechsel Damen 1: Heimbilanz NICHT mehr wB 124:124',
+  !text().includes('124:124'),
+  (text().match(/Heimbilanz \(\d+ Sp\.\)/)?.[0] ?? 'fehlt') + ' / ' + (text().match(/\d+:\d+ Pkt • \d+:\d+ Tore/g)?.join(' | ') ?? '')
 );
 await click('Statistiken & Analyse');
 check(
