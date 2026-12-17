@@ -167,6 +167,14 @@ check(
 );
 check('Heimspieltag: jede Mannschaft nur einmal', !!hmd && new Set(hmd.games.map((g) => g.teamKey)).size === hmd.games.length);
 
+const upHome = teamData.buildUpcomingHomeGames();
+check('Heimspiele-Liste: alle 9 Mannschaften', upHome.length === 9, String(upHome.length));
+check(
+  'Heimspiele-Liste: chronologisch sortiert',
+  upHome.every((g, i) => i === 0 || upHome[i - 1].date < g.date || (upHome[i - 1].date === g.date && upHome[i - 1].time <= g.time))
+);
+check('Heimspiele-Liste: Datum/Uhrzeit/Gegner vorhanden', upHome.every((g) => g.dateStr && /Uhr|offen/.test(g.time) && g.opponent));
+
 // P2: Plausibilität für ALLE Mannschaften (Tabelle vs. Spiellog vs. Kader vs. Heim/Auswärts)
 for (const t of teamData.TEAM_LIST) {
   const p = teamData.buildTeamProfile(t.key);
@@ -295,6 +303,7 @@ check('Übersicht: Top-Torschützin', text().includes(WB_TOP.name), WB_TOP.name)
 check('Übersicht: Trainingszeiten', text().includes('Neckarhalle Ilvesheim'));
 check('Übersicht wB: Trainingszeit 18:30', text().includes('18:30'));
 check('Übersicht: Nächster Heimspieltag sichtbar', text().includes('Nächster Heimspieltag'));
+check('Übersicht: Liste „Weitere kommende Heimspiele“ sichtbar', text().includes('Weitere kommende Heimspiele'));
 check(
   'Übersicht wB: Tabellenausschnitt enthält eigenen Platz 6',
   (text().match(/Tabellenausschnitt[\s\S]{0,2000}/)?.[0] ?? '').includes('6'),
@@ -467,6 +476,13 @@ check(
   !text().includes('252:264') && text().includes('254:295 Tore'),
   text().match(/\d+ Siege • \d+ Remis • \d+ Niederlagen \(\d+:\d+ Tore\)/)?.[0] ?? 'fehlt'
 );
+await click('Live-Sync & Quellen');
+check(
+  'Wechsel Damen 1: Chat-Begrüßung nennt Damen 1',
+  text().includes('Damen 1') && !text().includes('weibliche B-Jugend)'),
+  text().match(/Hallo! Ich beantworte Fragen zur aktuell ausgewählten Mannschaft \([^)]*\)/)?.[0] ?? 'fehlt'
+);
+await click('Übersicht');
 check(
   'Wechsel Damen 1: Tabellenausschnitt um Platz 9 (enthält 9, nicht Platz 6 als eigene Markierung)',
   (() => {
