@@ -4,6 +4,18 @@ Sport-Analytics-Webapp (React + Vite + TypeScript + Tailwind CSS + recharts + lu
 **weibliche B-Jugend der JSG Ilvesheim/Ladenburg** (SpVgg Ilvesheim & LSV Ladenburg) –
 Rhein-Neckar Bezirksoberliga, Saison 2026/27.
 
+## Datenstand & Aktualisierung (ohne API-Key)
+
+Alle angezeigten Daten stammen aus einem lokalen Snapshot (`src/data/leagues.json`,
+Stand siehe `fetchedAt`). Spiele nach dem Snapshot-Tag werden als „anstehend“ geführt,
+auch wenn sie inzwischen gespielt sind – die App zeigt diesen Datenstand transparent an
+(gelber Hinweis auf der Übersicht und im Spielplan).
+
+Aktualisierung: lokal `npm run fetch:data` ausführen (holt Liga-Daten von handball4all,
+Kader/7m-Statistiken aus den PDF-Spielberichten, Trainingszeiten und Trainer:innen von
+den Vereinsseiten), dann `npm run build` und deployen. Tests: `npm run test:ui` (inkl.
+Plausibilitäts-Checks für alle 9 Mannschaften: Tabelle = Spiellog = Kader-Summe = Heim+Auswärts).
+
 ## Mannschaften
 
 Oben in der App lässt sich zwischen den Mannschaften wechseln:

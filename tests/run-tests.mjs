@@ -166,6 +166,31 @@ check(
   !!hmd && hmd.games.every((g, i, a) => i === 0 || a[i - 1].time <= g.time)
 );
 check('Heimspieltag: jede Mannschaft nur einmal', !!hmd && new Set(hmd.games.map((g) => g.teamKey)).size === hmd.games.length);
+
+// P2: Plausibilität für ALLE Mannschaften (Tabelle vs. Spiellog vs. Kader vs. Heim/Auswärts)
+for (const t of teamData.TEAM_LIST) {
+  const p = teamData.buildTeamProfile(t.key);
+  const jsg = p.standings.find((r) => r.isJsg);
+  if (jsg) {
+    const gf = p.gameLog.reduce((a, g) => a + g.gf, 0);
+    const ga = p.gameLog.reduce((a, g) => a + g.ga, 0);
+    check(`Plausibel ${t.key}: Tore Spiellog = Tabelle`, gf === jsg.goalsFor && ga === jsg.goalsAgainst, `${gf}:${ga} vs ${jsg.goalsFor}:${jsg.goalsAgainst}`);
+    check(
+      `Plausibel ${t.key}: Heim+Auswärts = Spiellog-Gesamt`,
+      jsg.home.played + jsg.away.played === p.gameLog.length && jsg.home.gf + jsg.away.gf === gf && jsg.home.ga + jsg.away.ga === ga,
+      `H ${jsg.home.played}/${jsg.home.gf}:${jsg.home.ga} + A ${jsg.away.played}/${jsg.away.gf}:${jsg.away.ga} vs ${p.gameLog.length}/${gf}:${ga}`
+    );
+    // Quelle kann abweichen (z. B. wA: Tabelle zählt 5 Spiele, Ergebnisliste 4) -> nur bei gleicher Spielzahl prüfen
+    if (jsg.played === p.gameLog.length) {
+      const ptsPlus = p.gameLog.filter((g) => g.result === 'S').length * 2 + p.gameLog.filter((g) => g.result === 'U').length;
+      check(`Plausibel ${t.key}: Punkte Spiellog = Tabelle`, ptsPlus === jsg.ptsPlus && p.gameLog.length * 2 - ptsPlus === jsg.ptsMinus, `${ptsPlus} vs ${jsg.ptsPlus}`);
+    }
+  }
+  if (p.hasSquad) {
+    const sum = p.squad.reduce((a, pl) => a + pl.goals, 0);
+    check(`Plausibel ${t.key}: Kader-Torsumme = Tabellentore`, !jsg || sum === jsg.goalsFor, `${sum} vs ${jsg?.goalsFor}`);
+  }
+}
 const discipline = ask('Wie viele Zeitstrafen haben wir?');
 check('Disziplin-Antwort nennt Zeitstrafen', /zeitstrafen/i.test(discipline));
 const fallback = ask('Erzähl mir bitte irgendetwas Unbekanntes');

@@ -272,18 +272,24 @@ const points = (g: RawGame, side: 'home' | 'guest') => {
 function buildNameResolver(league: RawLeague) {
   const rows = league.standings;
   if (!rows.length) return (short: string) => short;
-  const tokens = (value: string) => value.split(/[^0-9A-Za-zÄÖÜäöüß]+/).filter(Boolean);
+  const norm = (value: string) => value.toLowerCase().replace(/[^0-9a-zäöüß]+/g, '');
+  const tokens = (value: string) => value.split(/[^0-9A-Za-zÄÖÜäöüß]+/).filter(Boolean).map((t) => t.toLowerCase());
+  // Exakter Treffer nach Normalisierung (z. B. "SG HDKirchheim" -> "SG HD-Kirchheim")
+  const exact = new Map<string, string>();
+  for (const row of rows) exact.set(norm(row.team), row.team);
   return (short: string) => {
-    const shortTokens = tokens(short).map((t) => t.toLowerCase());
+    const hit = exact.get(norm(short));
+    if (hit) return hit;
+    const shortTokens = tokens(short);
     let best = { score: 0, name: short };
     for (const row of rows) {
-      const rowTokens = tokens(row.team).map((t) => t.toLowerCase());
+      const rowTokens = tokens(row.team);
       let score = 0;
       for (const rt of rowTokens) {
-        const hit = shortTokens.some(
-          (st) => st === rt || (st.length >= 3 && rt.startsWith(st.slice(0, 4))) || (rt.length >= 3 && st.startsWith(rt.slice(0, 4)))
+        const match = shortTokens.some(
+          (st) => st === rt || (st.length >= 4 && rt.startsWith(st)) || (rt.length >= 4 && st.startsWith(rt))
         );
-        if (hit) score += 1;
+        if (match) score += 1;
       }
       if (score > best.score) best = { score, name: row.team };
     }

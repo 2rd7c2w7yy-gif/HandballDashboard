@@ -150,7 +150,7 @@ export default function App() {
 
   // Live Sync & AI Assistant states
   const [isSyncing, setIsSyncing] = useState(false);
-  const [lastSyncTime, setLastSyncTime] = useState('15.12.2026 (Datenstand, lokal berechnet)');
+  const [lastSyncTime, setLastSyncTime] = useState(() => `${formatFetchedAt(SNAPSHOT_INFO.fetchedAt)} (Datenstand, lokal berechnet)`);
   const [liveReport, setLiveReport] = useState({
     text: teamStatusReport(team),
     sources: buildStatusSources(),
@@ -1121,6 +1121,16 @@ export default function App() {
           {/* ========================================== */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
+
+              {/* Snapshot-Hinweis: Datenstand und Aktualisierungs-Workflow */}
+              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                <span>
+                  <strong>Datenstand:</strong> handball4all-Snapshot vom {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)}.
+                  Spiele nach diesem Tag werden als „anstehend“ geführt, auch wenn sie inzwischen gespielt sind.
+                  Aktualisierung ohne API-Key: lokal <code className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 font-mono text-[11px]">npm run fetch:data</code> ausführen und neu deployen.
+                </span>
+              </div>
 
               {/* Top KPI Cards Grid (Enhanced with Form, Relative Strength & Shot Efficiency) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -3122,6 +3132,9 @@ export default function App() {
                       <Calendar className="w-6 h-6 text-red-600" />
                       Spielplan, Termine & Saisonergebnisse {team.info.season}
                     </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Datenstand: Snapshot vom {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)} – Terminishedaten nach diesem Tag können sich geändert haben.
+                    </p>
                   </div>
 
                   {/* Filter Buttons */}
@@ -3588,7 +3601,7 @@ export default function App() {
                   </div>
 
                   <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
-                    <span>Stand: {lastSyncTime}</span>
+                    <span>Datenstand: Snapshot vom {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)} • zuletzt lokal berechnet: {lastSyncTime}</span>
                     <span>Berechnung: lokale Datenbasis, ohne API-Key</span>
                   </div>
                 </div>
