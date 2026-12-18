@@ -1,0 +1,218 @@
+name: Kennzahl Disziplin & Abwehr einspielen (2)
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/apply-discipline2.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Patch anwenden
+        run: |
+          cat > /tmp/code.patch <<'PATCH'
+          diff --git a/scripts/fetch-teams.mjs b/scripts/fetch-teams.mjs
+          index 2e9bad5..cd96526 100644
+          --- a/scripts/fetch-teams.mjs
+          +++ b/scripts/fetch-teams.mjs
+          @@ -183,13 +183,26 @@ async function main() {
+                   (g) => g.reportId !== '0' && g.date && g.date <= today && jsgSide && (g.home === jsgSide || g.guest === jsgSide)
+                 );
+                 const rosterEntries = [];
+          +      const gameDiscipline = [];
+                 for (const g of reportGames) {
+                   const text = await fetchReportText(g.reportId);
+                   if (!text) continue;
+                   const sideLabel = g.home === jsgSide ? 'Heim' : 'Gast';
+          -        rosterEntries.push(...parseRoster(text, sideLabel));
+          +        const gameRoster = parseRoster(text, sideLabel);
+          +        rosterEntries.push(...gameRoster);
+          +        const isHome = g.home === jsgSide;
+          +        gameDiscipline.push({
+          +          date: g.date,
+          +          opponent: isHome ? g.guest : g.home,
+          +          gf: (isHome ? g.goalsHome : g.goalsGuest) ?? 0,
+          +          ga: (isHome ? g.goalsGuest : g.goalsHome) ?? 0,
+          +          twoMin: gameRoster.reduce((a, r) => a + r.twoMin, 0),
+          +          yellow: gameRoster.reduce((a, r) => a + r.yellow, 0),
+          +          red: gameRoster.reduce((a, r) => a + r.red, 0),
+          +        });
+                   await sleep(150);
+                 }
+          +      gameDiscipline.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
+                 const squad = aggregateSquad(rosterEntries);
+                 const squadGoals = squad.reduce((a, p) => a + p.goals, 0);
+           
+          @@ -212,6 +225,7 @@ async function main() {
+                   squadGoalSum: squadGoals,
+                   training,
+                   coaches,
+          +        gameDiscipline,
+                 });
+           
+                 console.log(
+          @@ -232,10 +246,11 @@ async function main() {
+                     squadGoalSum: previous?.teams?.find((t) => t.key === team.key)?.squadGoalSum ?? 0,
+                     training: previous?.teams?.find((t) => t.key === team.key)?.training ?? [],
+                     coaches: previous?.teams?.find((t) => t.key === team.key)?.coaches ?? [],
+          +          gameDiscipline: previous?.teams?.find((t) => t.key === team.key)?.gameDiscipline ?? [],
+                   });
+                 } else {
+                   leagues[team.leagueId] = { id: team.leagueId, name: null, shortName: null, district: null, round: null, updated: null, standings: [], games: [], error: String(err.message ?? err) };
+          -        teams.push({ ...team, leagueName: null, district: null, hasTable: false, squad: [], reportCount: 0, squadGoalSum: 0, training: [], coaches: [] });
+          +        teams.push({ ...team, leagueName: null, district: null, hasTable: false, squad: [], reportCount: 0, squadGoalSum: 0, training: [], coaches: [], gameDiscipline: [] });
+                 }
+               }
+               await sleep(400);
+          diff --git a/src/App.tsx b/src/App.tsx
+          index 93a611f..8c6c142 100644
+          --- a/src/App.tsx
+          +++ b/src/App.tsx
+          @@ -78,6 +78,7 @@ import {
+           } from './teamData';
+           import { fetchRemoteSnapshot, isStale, loadLocalSnapshot, saveLocalSnapshot, saveLastRefresh, refreshCooldownRemaining } from './liveSync';
+           import { buildStatusSources, answerQuestion } from './assistant';
+          +import DisciplineDefenseCard from './DisciplineDefenseCard';
+           
+           
+           // --- SMALL UI HELPERS ---
+          @@ -2508,6 +2509,9 @@ export default function App() {
+                           </div>
+                         </div>
+           
+          +              {/* KENNZAHL: DISZIPLIN & ABWEHR (2-MIN-Strafen vs. Gegentore je Spiel) */}
+          +              <DisciplineDefenseCard gameDiscipline={team.gameDiscipline} teamLabel={team.shortName} />
+          +
+                         {/* SECTION 2: INTERACTIVE SEASON GOAL TREND & HALFTIME ANALYSIS */}
+                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+           
+          diff --git a/src/teamData.ts b/src/teamData.ts
+          index 59f23ab..09b50b2 100644
+          --- a/src/teamData.ts
+          +++ b/src/teamData.ts
+          @@ -87,6 +87,7 @@ type RawTeam = {
+             squadGoalSum?: number;
+             training?: { day: string; time: string; venue: string }[];
+             coaches?: string[];
+          +  gameDiscipline?: GameDiscipline[];
+           };
+           
+           type Snapshot = {
+          @@ -229,6 +230,17 @@ function enrichTraining(raw: RawTeam['training']): TrainingSlot[] {
+             });
+           }
+           
+          +/** Disziplin und Ergebnis eines Spiels (aus dem offiziellen Spielbericht). */
+          +export type GameDiscipline = {
+          +  date: string;
+          +  opponent: string;
+          +  gf: number;
+          +  ga: number;
+          +  twoMin: number;
+          +  yellow: number;
+          +  red: number;
+          +};
+          +
+           export type TeamProfile = {
+             key: string;
+             shortName: string;
+          @@ -252,6 +264,7 @@ export type TeamProfile = {
+             gameLog: GameLogEntry[];
+             matches: MatchCard[];
+             training: TrainingSlot[];
+          +  gameDiscipline: GameDiscipline[];
+             updated: string | null;
+             source: string;
+           };
+          @@ -607,6 +620,7 @@ function buildProfile(team: RawTeam): TeamProfile {
+               gameLog,
+               matches: [...upcoming, ...completed],
+               training: enrichTraining(team.training),
+          +    gameDiscipline: [...(team.gameDiscipline ?? [])].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '')),
+               updated: league.updated,
+               source: snapshot.source,
+             };
+          diff --git a/tests/run-tests.mjs b/tests/run-tests.mjs
+          index 3cc4941..a35b219 100644
+          --- a/tests/run-tests.mjs
+          +++ b/tests/run-tests.mjs
+          @@ -198,9 +198,29 @@ for (const t of teamData.TEAM_LIST) {
+             if (p.hasSquad) {
+               const sum = p.squad.reduce((a, pl) => a + pl.goals, 0);
+               check(`Plausibel ${t.key}: Kader-Torsumme = Tabellentore`, !jsg || sum === jsg.goalsFor, `${sum} vs ${jsg?.goalsFor}`);
+          +    const gd = p.gameDiscipline;
+          +    if (gd.length) {
+          +      const sum2 = gd.reduce((a, g) => a + g.twoMin, 0);
+          +      const squad2 = p.squad.reduce((a, pl) => a + pl.twoMin, 0);
+          +      check(`Plausibel ${t.key}: 2-Min je Spiel = Kader-Summe`, sum2 === squad2, `${sum2} vs ${squad2}`);
+          +      check(`Plausibel ${t.key}: gameDiscipline-Summen (Tore)`, gd.reduce((a, g) => a + g.gf, 0) <= jsg?.goalsFor ?? sum);
+          +    }
+             }
+           }
+           
+          +// Kennzahl Disziplin & Abwehr: Pearson + Median-Split
+          +const dCard = await import(await bundle('src/discipline.ts', 'discipline.mjs'));
+          +check('Pearson: perfekter positiver Zusammenhang', dCard.pearson([1, 2, 3], [2, 4, 6]) > 0.99);
+          +check('Pearson: perfekter negativer Zusammenhang', dCard.pearson([1, 2, 3], [6, 4, 2]) < -0.99);
+          +check('Pearson: keiner (Zufall)', Math.abs(dCard.pearson([1, 2, 3, 4], [3, 1, 4, 2])) < 0.1);
+          +check('Pearson: zu wenige Punkte -> 0', dCard.pearson([1, 2], [1, 2]) === 0);
+          +{
+          +  const WB = teamData.buildTeamProfile('wB');
+          +  const r = dCard.pearson(WB.gameDiscipline.map((g) => g.twoMin), WB.gameDiscipline.map((g) => g.ga));
+          +  check('Kennzahl wB: Korrelation im gueltigen Bereich', r >= -1 && r <= 1, String(r));
+          +  check('Kennzahl wB: 10 Spiele mit Disziplindaten', WB.gameDiscipline.length === 10, String(WB.gameDiscipline.length));
+          +}
+          +
+           // Live-Sync: Staleness + applyLiveSnapshot
+           check('isStale: frischer Stand nicht stale', liveSync.isStale(new Date(Date.now() - 60_000).toISOString()) === false);
+           check('isStale: 25 h alter Stand ist stale', liveSync.isStale(new Date(Date.now() - 25 * 3600_000).toISOString()) === true);
+          @@ -443,6 +463,7 @@ check('Analyse: Formel-Details aufklappbar', text().includes('Praxis-Beispiel ST
+           check('Analyse: Formel-Beispiel nennt ST 9 & ST 10', text().includes('Praxis-Beispiel ST 9 & ST 10'));
+           check('Analyse: Formel-Beispiel mit Einzelwerten', /S = \d+,\d/.test(text()) && /Spielstärke von \d+,\d/.test(text()));
+           check('Analyse: Head-to-Head', text().includes('Head-to-Head Vergleich'));
+          +check('Analyse: Kennzahl Disziplin & Abwehr sichtbar', text().includes('Disziplin & Abwehr') && text().includes('Korrelation Strafen'));
+           check('Analyse: 7m-Bilanz', text().includes('7-Meter-Bilanz'));
+           
+           // F) Live-Sync / Statusbericht
+          
+          PATCH
+          if git apply --check /tmp/code.patch 2>/dev/null; then
+            git apply /tmp/code.patch
+            echo "Patch angewendet."
+          elif grep -q "gameDiscipline" src/teamData.ts; then
+            echo "Patch bereits angewendet - nichts zu tun."
+          else
+            echo "Patch passt nicht auf den Kontext!" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Snapshot mit gameDiscipline neu ziehen
+        env:
+          HANDBALL4ALL_API_KEY: ${{ secrets.HANDBALL4ALL_API_KEY }}
+        run: node scripts/fetch-teams.mjs
+
+      - name: Committen und pushen
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "Keine Änderungen."
+            exit 0
+          fi
+          git add -A
+          git commit -m 'Kennzahl Disziplin & Abwehr: 2-Minuten-Strafen vs. Gegentore je Spiel' -m 'Generated by Mistral Vibe. Co-Authored-By: Mistral Vibe <vibe@mistral.ai>'
+          git push
