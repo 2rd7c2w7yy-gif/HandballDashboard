@@ -1,3 +1,4 @@
+# Retry 2: nach Push-Konflikt (Platzhalter-Fix 61212f9)
 name: Kennzahl Disziplin & Abwehr einspielen (2)
 
 on:
@@ -181,7 +182,6 @@ jobs:
            check('Analyse: 7m-Bilanz', text().includes('7-Meter-Bilanz'));
            
            // F) Live-Sync / Statusbericht
-          
           PATCH
           if git apply --check /tmp/code.patch 2>/dev/null; then
             git apply /tmp/code.patch
