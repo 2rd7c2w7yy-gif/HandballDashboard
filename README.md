@@ -4,7 +4,23 @@ Sport-Analytics-Webapp (React + Vite + TypeScript + Tailwind CSS + recharts + lu
 **weibliche B-Jugend der JSG Ilvesheim/Ladenburg** (SpVgg Ilvesheim & LSV Ladenburg) –
 Rhein-Neckar Bezirksoberliga, Saison 2026/27.
 
-## Datenstand & Aktualisierung (ohne API-Key)
+## Datenstand & Aktualisierung (mit API-Key)
+
+**API-Key:** `spo.handball4all.de` verlangt HTTP Basic Auth (Realm „API Access“).
+Der Key wird **nie im Client** verwendet, sondern nur server-seitig:
+- lokal: `export HANDBALL4ALL_API_KEY=<base64(user:pass)>` (siehe `.env.example`)
+- GitHub Actions: Repo-Secret `HANDBALL4ALL_API_KEY`
+
+**Automatisch einmal am Tag:** Workflow `.github/workflows/update-data.yml`
+läuft täglich 05:30 Uhr (Cron) + manuell per „Run workflow“, führt
+`node scripts/fetch-teams.mjs` mit dem Secret aus und committed `leagues.json`
+(Deploy auf GitHub Pages folgt automatisch).
+
+**Beim Seitenaufruf / per Button:** Die App prüft beim Laden, ob der Snapshot
+älter als 24 h ist (`isStale`), und lädt dann den neuesten Stand von
+`raw.githubusercontent.com` (CORS-frei, ohne Key) – gecacht in localStorage.
+Über die rote Schaltfläche **„Aktualisieren“** im Header wird derselbe Check
+jederzeit manuell ausgelöst.
 
 Alle angezeigten Daten stammen aus einem lokalen Snapshot (`src/data/leagues.json`,
 Stand siehe `fetchedAt`). Spiele nach dem Snapshot-Tag werden als „anstehend“ geführt,

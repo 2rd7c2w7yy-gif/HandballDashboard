@@ -96,7 +96,7 @@ type Snapshot = {
   leagues: Record<string, RawLeague>;
 };
 
-const snapshot = raw as unknown as Snapshot;
+let snapshot = raw as unknown as Snapshot;
 
 export const SNAPSHOT_INFO = {
   source: snapshot.source,
@@ -104,6 +104,24 @@ export const SNAPSHOT_INFO = {
 };
 
 export const TEAM_LIST = snapshot.teams;
+
+/**
+ * Übernimmt einen neueren Live-Snapshot (z. B. von raw.githubusercontent.com beim
+ * Seitenaufruf oder über den „Aktualisieren“-Button). Ältere Daten werden abgelehnt.
+ * Gibt true zurück, wenn der Snapshot übernommen wurde.
+ */
+export function applyLiveSnapshot(data: unknown, force = false): boolean {
+  const next = data as Snapshot;
+  if (!next || !Array.isArray(next.teams) || !next.leagues || !next.fetchedAt) return false;
+  if (!force && new Date(next.fetchedAt).getTime() <= new Date(snapshot.fetchedAt).getTime()) return false;
+  snapshot = next;
+  SNAPSHOT_INFO.source = next.source;
+  SNAPSHOT_INFO.fetchedAt = next.fetchedAt;
+  TEAM_LIST.length = 0;
+  TEAM_LIST.push(...next.teams);
+  cache.clear();
+  return true;
+}
 
 /** Auswahllisten-Beschriftung: Jugend nach Klasse (wA, mB …), Erwachsene nach Teamname. */
 export const TEAM_OPTIONS = TEAM_LIST.map((t) => ({
@@ -683,6 +701,11 @@ export function buildHomeMatchday(): HomeMatchday | null {
     .map(({ date, weekday, ...rest }) => rest)
     .sort((a, b) => a.time.localeCompare(b.time));
   return { date: first.date, dateStr: formatDate(first.date, first.weekday), games };
+}
+
+/** Nur für Tests: direkter Zugriff auf den aktiven Snapshot. */
+export function currentSnapshot() {
+  return snapshot;
 }
 
 export function teamLabel(key: string) {

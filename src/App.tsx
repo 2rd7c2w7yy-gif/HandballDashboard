@@ -74,7 +74,9 @@ import {
   teamStatusReport,
   formatFetchedAt,
   SNAPSHOT_INFO,
+  applyLiveSnapshot,
 } from './teamData';
+import { fetchRemoteSnapshot, isStale, loadLocalSnapshot, saveLocalSnapshot } from './liveSync';
 import { buildStatusSources, answerQuestion } from './assistant';
 
 
@@ -125,7 +127,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('overview');
   // Aktive JSG-Mannschaft (Daten aus dem handball4all-Snapshot, siehe src/teamData.ts)
   const [teamKey, setTeamKey] = useState(DEFAULT_TEAM_KEY);
-  const team = useMemo(() => buildTeamProfile(teamKey), [teamKey]);
+  const [dataVersion, setDataVersion] = useState(0);
+  const team = useMemo(() => buildTeamProfile(teamKey), [teamKey, dataVersion]);
   const homeMatchday = useMemo(() => buildHomeMatchday(), []);
   const upcomingHomeGames = useMemo(() => buildUpcomingHomeGames(), []);
   const standings = team.standings;
@@ -152,6 +155,7 @@ export default function App() {
 
   // Live Sync & AI Assistant states
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState(() => `${formatFetchedAt(SNAPSHOT_INFO.fetchedAt)} (Datenstand, lokal berechnet)`);
   const [liveReport, setLiveReport] = useState({
     text: teamStatusReport(team),
@@ -168,6 +172,59 @@ export default function App() {
       sources: []
     }
   ]);
+
+  // Automatische Aktualisierung einmal am Tag: beim Seitenaufruf wird geprüft,
+  // ob der Snapshot älter als 24 h ist – dann wird der neueste Stand von GitHub geladen.
+  useEffect(() => {
+    const applyRemote = (remote: { fetchedAt: string; data: unknown } | null, save: boolean) => {
+      if (!remote) return false;
+      if (applyLiveSnapshot(remote.data)) {
+        if (save) saveLocalSnapshot(remote);
+        setDataVersion((v) => v + 1);
+        setLastSyncTime(`${formatFetchedAt(remote.fetchedAt)} (Live-Update)`);
+        return true;
+      }
+      return false;
+    };
+
+    // 1) gecachten Live-Snapshot aus dem localStorage übernehmen (falls neuer)
+    applyRemote(loadLocalSnapshot(), false);
+
+    // 2) bei veraltetem Snapshot (> 24 h) automatisch den neuesten Stand holen
+    if (isStale(SNAPSHOT_INFO.fetchedAt)) {
+      setIsSyncing(true);
+      fetchRemoteSnapshot()
+        .then((remote) => {
+          const applied = applyRemote(remote, true);
+          setSyncNote(
+            applied
+              ? `Aktualisiert auf Stand ${formatFetchedAt(remote!.fetchedAt)}.`
+              : remote
+                ? 'Neuer Stand nicht neuer als der lokale – nichts geändert.'
+                : 'Live-Aktualisierung fehlgeschlagen – lokaler Snapshot wird verwendet.'
+          );
+        })
+        .finally(() => setIsSyncing(false));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Header-Schaltfläche „Aktualisieren“: holt immer den neuesten Snapshot von GitHub
+  const handleRefresh = async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    setSyncNote(null);
+    const remote = await fetchRemoteSnapshot();
+    if (remote && applyLiveSnapshot(remote.data)) {
+      saveLocalSnapshot(remote);
+      setDataVersion((v) => v + 1);
+      setLastSyncTime(`${formatFetchedAt(remote.fetchedAt)} (Live-Update)`);
+      setSyncNote(`Aktualisiert auf Stand ${formatFetchedAt(remote.fetchedAt)}.`);
+    } else {
+      setSyncNote(remote ? 'Bereits aktuell – keine neueren Daten auf GitHub.' : 'Aktualisierung fehlgeschlagen (offline?) – lokaler Snapshot bleibt aktiv.');
+    }
+    setIsSyncing(false);
+  };
 
   // Chat-Begrüßung bei Mannschaftswechsel auf die neue Kategorie aktualisieren
   useEffect(() => {
@@ -1084,10 +1141,21 @@ export default function App() {
                     <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {team.info.league}
                     </p>
+                    {syncNote && (
+                      <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5">{syncNote}</p>
+                    )}
                   </div>
                 </div>
 
-                {/* Mobile Theme Toggle */}
+                {/* Mobile: Aktualisieren + Theme Toggle */}
+                <button
+                  onClick={handleRefresh}
+                  disabled={isSyncing}
+                  className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-xs font-bold transition"
+                  aria-label="Daten aktualisieren"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                </button>
                 <button
                   onClick={() => setDarkMode(!darkMode)}
                   className="lg:hidden p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
@@ -1097,8 +1165,17 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Theme-Umschalter (Desktop) */}
+              {/* Theme-Umschalter (Desktop) + Aktualisieren */}
               <div className="flex items-center justify-end gap-2">
+                <button
+                  onClick={handleRefresh}
+                  disabled={isSyncing}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-xs font-bold transition cursor-pointer shadow-sm"
+                  title="Neuesten Datenstand von GitHub laden (automatisch täglich, wenn die Seite aufgerufen wird)"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">{isSyncing ? 'Aktualisiere…' : 'Aktualisieren'}</span>
+                </button>
                 <button
                   onClick={() => setDarkMode(!darkMode)}
                   className="hidden lg:inline-flex p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"

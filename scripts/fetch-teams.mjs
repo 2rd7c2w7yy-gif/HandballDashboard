@@ -52,7 +52,7 @@ async function fetchClubPage(slug) {
   }
 }
 
-import { fetchReportText, parseRoster, aggregateSquad, pickJsgSide, parseTrainingTimes, parseCoaches } from './report-parser.mjs';
+import { fetchReportText, parseRoster, aggregateSquad, pickJsgSide, parseTrainingTimes, parseCoaches, authHeaders } from './report-parser.mjs';
 
 async function fetchLeague(leagueId) {
   const url = `${API}?cmd=ps&og=${ORG_ID}&cl=${leagueId}&ca=1`;
@@ -61,8 +61,10 @@ async function fetchLeague(leagueId) {
       'User-Agent': 'Mozilla/5.0 (HandballDashboard Datenabgleich)',
       Referer: 'https://www.handball4all.de/',
       Accept: 'application/json',
+      ...authHeaders(),
     },
   });
+  if (res.status === 401) throw new Error(`HTTP 401 für Liga ${leagueId} – API-Key fehlt/ungültig (HANDBALL4ALL_API_KEY)`);
   if (!res.ok) throw new Error(`HTTP ${res.status} für Liga ${leagueId}`);
   const json = await res.json();
   const payload = Array.isArray(json) ? json[0] : json;

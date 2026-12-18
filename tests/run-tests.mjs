@@ -63,6 +63,7 @@ const assistant = await import(await bundle('src/assistant.ts', 'assistant.mjs')
 const { powerIndexTimeline, buildStatusReport, buildStatusSources, answerQuestion } = assistant;
 const { SEASON_GAME_LOG } = data;
 const teamData = await import(await bundle('src/teamData.ts', 'teamdata.mjs'));
+const liveSync = await import(await bundle('src/liveSync.ts', 'livesync.mjs'));
 const WB = teamData.buildTeamProfile('wB');
 const WB_ROW = WB.standings.find((t) => t.isJsg);
 const WB_SQUAD = WB.squad;
@@ -199,6 +200,22 @@ for (const t of teamData.TEAM_LIST) {
     check(`Plausibel ${t.key}: Kader-Torsumme = Tabellentore`, !jsg || sum === jsg.goalsFor, `${sum} vs ${jsg?.goalsFor}`);
   }
 }
+
+// Live-Sync: Staleness + applyLiveSnapshot
+check('isStale: frischer Stand nicht stale', liveSync.isStale(new Date(Date.now() - 60_000).toISOString()) === false);
+check('isStale: 25 h alter Stand ist stale', liveSync.isStale(new Date(Date.now() - 25 * 3600_000).toISOString()) === true);
+check('isStale: ungültiges Datum ist stale', liveSync.isStale('kaputt') === true);
+check('applyLiveSnapshot: ungültige Daten abgelehnt', teamData.applyLiveSnapshot({ foo: 1 }) === false);
+{
+  const clone = JSON.parse(JSON.stringify(teamData.currentSnapshot()));
+  const future = new Date(Date.now() + 3600_000).toISOString();
+  clone.fetchedAt = future;
+  check('applyLiveSnapshot: neuerer Snapshot wird übernommen', teamData.applyLiveSnapshot(clone) === true && teamData.SNAPSHOT_INFO.fetchedAt === future);
+  const older = JSON.parse(JSON.stringify(teamData.currentSnapshot()));
+  older.fetchedAt = new Date(Date.now() - 3600_000).toISOString();
+  check('applyLiveSnapshot: älterer Snapshot wird abgelehnt', teamData.applyLiveSnapshot(older) === false);
+  teamData.applyLiveSnapshot(clone, true);
+}
 const discipline = ask('Wie viele Zeitstrafen haben wir?');
 check('Disziplin-Antwort nennt Zeitstrafen', /zeitstrafen/i.test(discipline));
 const fallback = ask('Erzähl mir bitte irgendetwas Unbekanntes');
@@ -319,6 +336,10 @@ check(
   'Übersicht: Power-Index mit einer Nachkommastelle',
   /Relative Spielstärke[\s\S]{0,160}\d+,\d/.test(text()),
   text().replace(/\s+/g, ' ').slice(0, 200)
+);
+check(
+  'Header: Aktualisieren-Schaltfläche vorhanden',
+  [...document.querySelectorAll('button')].some((b) => (b.textContent || '').includes('Aktualisieren'))
 );
 check(
   'Übersicht: Mannschaftsauswahl vorhanden',
