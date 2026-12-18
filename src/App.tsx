@@ -1226,7 +1226,7 @@ export default function App() {
                 <span>
                   <strong>Datenstand:</strong> handball4all-Snapshot vom {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)}.
                   Spiele nach diesem Tag werden als „anstehend“ geführt, auch wenn sie inzwischen gespielt sind.
-                  Aktualisierung ohne API-Key: lokal <code className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 font-mono text-[11px]">npm run fetch:data</code> ausführen und neu deployen.
+                  Über die Schaltfläche <strong>„Aktualisieren“</strong> oben im Header wird der neueste Stand geladen; zusätzlich läuft täglich ein automatischer Abgleich.
                 </span>
               </div>
 
