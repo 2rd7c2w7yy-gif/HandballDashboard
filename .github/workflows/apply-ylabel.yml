@@ -1,0 +1,204 @@
+name: Y-Achsen-Beschriftung fixen
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/apply-ylabel.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Patch anwenden
+        run: |
+          cat > /tmp/ylabel.patch <<'PATCH'
+          diff --git a/src/App.tsx b/src/App.tsx
+          index 8c6c142..4b43d3b 100644
+          --- a/src/App.tsx
+          +++ b/src/App.tsx
+          @@ -2900,26 +2900,34 @@ export default function App() {
+                           </div>
+           
+                           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          -                  <div className="lg:col-span-7 h-72 sm:h-80 w-full">
+          -                    <ResponsiveContainer width="100%" height="100%">
+          -                      <ScatterChart margin={{ top: 15, right: 20, bottom: 15, left: -10 }}>
+          -                        <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#1e293b' : '#e2e8f0'} />
+          -                        <XAxis
+          -                          type="number"
+          -                          dataKey="avgFor"
+          -                          name="Ø Tore"
+          -                          domain={[17, 33]}
+          -                          tick={{ fontSize: 11, fill: darkMode ? '#94a3b8' : '#475569' }}
+          -                          label={{ value: 'Ø Erzielte Tore / Spiel →', position: 'insideBottom', offset: -8, fontSize: 11, fill: '#94a3b8' }}
+          -                        />
+          -                        <YAxis
+          -                          type="number"
+          -                          dataKey="avgAgainst"
+          -                          name="Ø Gegentore"
+          -                          domain={[16, 34]}
+          -                          tick={{ fontSize: 11, fill: darkMode ? '#94a3b8' : '#475569' }}
+          -                          label={{ value: 'Ø Gegentore / Spiel', angle: -90, position: 'insideLeft', fontSize: 11, fill: '#94a3b8' }}
+          -                        />
+          +                  <div className="lg:col-span-7">
+          +                    <div className="flex items-stretch gap-1">
+          +                      <span
+          +                        className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap select-none self-center"
+          +                        style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+          +                        aria-label="Y-Achse: Ø Gegentore pro Spiel"
+          +                      >
+          +                        Ø Gegentore / Spiel →
+          +                      </span>
+          +                      <div className="flex-1 h-72 sm:h-80 w-full">
+          +                        <ResponsiveContainer width="100%" height="100%">
+          +                          <ScatterChart margin={{ top: 15, right: 20, bottom: 15, left: -10 }}>
+          +                            <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#1e293b' : '#e2e8f0'} />
+          +                            <XAxis
+          +                              type="number"
+          +                              dataKey="avgFor"
+          +                              name="Ø Tore"
+          +                              domain={[17, 33]}
+          +                              tick={{ fontSize: 11, fill: darkMode ? '#94a3b8' : '#475569' }}
+          +                              label={{ value: 'Ø Erzielte Tore / Spiel →', position: 'insideBottom', offset: -8, fontSize: 11, fill: '#94a3b8' }}
+          +                            />
+          +                            <YAxis
+          +                              type="number"
+          +                              dataKey="avgAgainst"
+          +                              name="Ø Gegentore"
+          +                              domain={[16, 34]}
+          +                              tick={{ fontSize: 11, fill: darkMode ? '#94a3b8' : '#475569' }}
+          +                            />
+                                   <ZAxis type="number" dataKey="ptsPlus" range={[90, 260]} />
+                                   <Tooltip content={<CustomScatterTooltip />} />
+                                   <ReferenceLine x={leagueAvgGoals} stroke="#64748b" strokeDasharray="4 4" />
+          @@ -2934,8 +2942,10 @@ export default function App() {
+                                       />
+                                     ))}
+                                   </Scatter>
+          -                      </ScatterChart>
+          -                    </ResponsiveContainer>
+          +                          </ScatterChart>
+          +                        </ResponsiveContainer>
+          +                      </div>
+          +                    </div>
+                             </div>
+           
+                             {/* Offense & Defense Top Rankings Side List */}
+          diff --git a/src/DisciplineDefenseCard.tsx b/src/DisciplineDefenseCard.tsx
+          index 080b5e7..a3ff619 100644
+          --- a/src/DisciplineDefenseCard.tsx
+          +++ b/src/DisciplineDefenseCard.tsx
+          @@ -82,29 +82,36 @@ export default function DisciplineDefenseCard({ gameDiscipline, teamLabel }: Pro
+                   </div>
+                 </div>
+           
+          -      <div className="mt-5 h-64">
+          -        <ResponsiveContainer width="100%" height="100%">
+          -          <ScatterChart margin={{ top: 10, right: 20, left: -12, bottom: 20 }}>
+          -            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" />
+          -            <XAxis
+          -              type="number"
+          -              dataKey="twoMin"
+          -              name="2-Min-Strafen"
+          -              domain={[0, 'dataMax + 1']}
+          -              tickCount={Math.max(2, (Math.max(...xs) ?? 0) + 1)}
+          -              label={{ value: 'Eigene 2-Minuten-Strafen', position: 'insideBottom', offset: -12, fontSize: 11 }}
+          -              stroke="#94a3b8"
+          -              tick={{ fontSize: 11 }}
+          -            />
+          -            <YAxis
+          -              type="number"
+          -              dataKey="ga"
+          -              name="Gegentore"
+          -              domain={[0, 'dataMax + 2']}
+          -              label={{ value: 'Gegentore', angle: -90, position: 'insideLeft', fontSize: 11 }}
+          -              stroke="#94a3b8"
+          -              tick={{ fontSize: 11 }}
+          -            />
+          +      <div className="mt-5 flex items-stretch gap-1">
+          +        <span
+          +          className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap select-none self-center"
+          +          style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+          +          aria-label="Y-Achse: Gegentore"
+          +        >
+          +          Gegentore →
+          +        </span>
+          +        <div className="flex-1 h-64">
+          +          <ResponsiveContainer width="100%" height="100%">
+          +            <ScatterChart margin={{ top: 10, right: 20, left: -12, bottom: 20 }}>
+          +              <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" />
+          +              <XAxis
+          +                type="number"
+          +                dataKey="twoMin"
+          +                name="2-Min-Strafen"
+          +                domain={[0, 'dataMax + 1']}
+          +                tickCount={Math.max(2, (Math.max(...xs) ?? 0) + 1)}
+          +                label={{ value: 'Eigene 2-Minuten-Strafen', position: 'insideBottom', offset: -12, fontSize: 11 }}
+          +                stroke="#94a3b8"
+          +                tick={{ fontSize: 11 }}
+          +              />
+          +              <YAxis
+          +                type="number"
+          +                dataKey="ga"
+          +                name="Gegentore"
+          +                domain={[0, 'dataMax + 2']}
+          +                stroke="#94a3b8"
+          +                tick={{ fontSize: 11 }}
+          +              />
+                       <Tooltip
+                         content={({ active, payload }: { active?: boolean; payload?: any[] }) => {
+                           if (!active || !payload?.length) return null;
+          @@ -137,8 +144,9 @@ export default function DisciplineDefenseCard({ gameDiscipline, teamLabel }: Pro
+                           <Cell key={i} fill={d.ga > avgGa ? '#dc2626' : '#0e7490'} />
+                         ))}
+                       </Scatter>
+          -          </ScatterChart>
+          -        </ResponsiveContainer>
+          +            </ScatterChart>
+          +          </ResponsiveContainer>
+          +        </div>
+                 </div>
+           
+                 <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 text-xs sm:text-sm">
+          diff --git a/tests/run-tests.mjs b/tests/run-tests.mjs
+          index a35b219..b667ffe 100644
+          --- a/tests/run-tests.mjs
+          +++ b/tests/run-tests.mjs
+          @@ -464,6 +464,8 @@ check('Analyse: Formel-Beispiel nennt ST 9 & ST 10', text().includes('Praxis-Bei
+           check('Analyse: Formel-Beispiel mit Einzelwerten', /S = \d+,\d/.test(text()) && /Spielstärke von \d+,\d/.test(text()));
+           check('Analyse: Head-to-Head', text().includes('Head-to-Head Vergleich'));
+           check('Analyse: Kennzahl Disziplin & Abwehr sichtbar', text().includes('Disziplin & Abwehr') && text().includes('Korrelation Strafen'));
+          +check('Analyse: Y-Achsen-Beschriftung Benchmark (Ø Gegentore / Spiel)', text().includes('Ø Gegentore / Spiel'));
+          +check('Analyse: Y-Achsen-Beschriftung Disziplin-Chart (Gegentore-Label vorhanden)', [...document.querySelectorAll('span[aria-label^="Y-Achse"]')].length >= 2, String([...document.querySelectorAll('span[aria-label^="Y-Achse"]')].length));
+           check('Analyse: 7m-Bilanz', text().includes('7-Meter-Bilanz'));
+           
+           // F) Live-Sync / Statusbericht
+          
+          PATCH
+          if git apply --check /tmp/ylabel.patch 2>/dev/null; then
+            git apply /tmp/ylabel.patch
+            echo "Patch angewendet."
+          elif grep -q "writingMode: 'vertical-rl'" src/App.tsx; then
+            echo "Patch bereits angewendet - nichts zu tun."
+          else
+            echo "Patch passt nicht auf den Kontext!" >&2
+            exit 1
+          fi
+
+      - name: Committen und pushen
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "Keine Änderungen."
+            exit 0
+          fi
+          git add -A
+          git commit -m 'Y-Achsen-Beschriftung als HTML-Span (vertikale Schrift) neben den Scatter-Charts' -m 'Generated by Mistral Vibe. Co-Authored-By: Mistral Vibe <vibe@mistral.ai>'
+          git push
