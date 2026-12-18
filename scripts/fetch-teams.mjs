@@ -183,13 +183,26 @@ async function main() {
         (g) => g.reportId !== '0' && g.date && g.date <= today && jsgSide && (g.home === jsgSide || g.guest === jsgSide)
       );
       const rosterEntries = [];
+      const gameDiscipline = [];
       for (const g of reportGames) {
         const text = await fetchReportText(g.reportId);
         if (!text) continue;
         const sideLabel = g.home === jsgSide ? 'Heim' : 'Gast';
-        rosterEntries.push(...parseRoster(text, sideLabel));
+        const gameRoster = parseRoster(text, sideLabel);
+        rosterEntries.push(...gameRoster);
+        const isHome = g.home === jsgSide;
+        gameDiscipline.push({
+          date: g.date,
+          opponent: isHome ? g.guest : g.home,
+          gf: (isHome ? g.goalsHome : g.goalsGuest) ?? 0,
+          ga: (isHome ? g.goalsGuest : g.goalsHome) ?? 0,
+          twoMin: gameRoster.reduce((a, r) => a + r.twoMin, 0),
+          yellow: gameRoster.reduce((a, r) => a + r.yellow, 0),
+          red: gameRoster.reduce((a, r) => a + r.red, 0),
+        });
         await sleep(150);
       }
+      gameDiscipline.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
       const squad = aggregateSquad(rosterEntries);
       const squadGoals = squad.reduce((a, p) => a + p.goals, 0);
 
@@ -212,6 +225,7 @@ async function main() {
         squadGoalSum: squadGoals,
         training,
         coaches,
+        gameDiscipline,
       });
 
       console.log(
@@ -232,10 +246,11 @@ async function main() {
           squadGoalSum: previous?.teams?.find((t) => t.key === team.key)?.squadGoalSum ?? 0,
           training: previous?.teams?.find((t) => t.key === team.key)?.training ?? [],
           coaches: previous?.teams?.find((t) => t.key === team.key)?.coaches ?? [],
+          gameDiscipline: previous?.teams?.find((t) => t.key === team.key)?.gameDiscipline ?? [],
         });
       } else {
         leagues[team.leagueId] = { id: team.leagueId, name: null, shortName: null, district: null, round: null, updated: null, standings: [], games: [], error: String(err.message ?? err) };
-        teams.push({ ...team, leagueName: null, district: null, hasTable: false, squad: [], reportCount: 0, squadGoalSum: 0, training: [], coaches: [] });
+        teams.push({ ...team, leagueName: null, district: null, hasTable: false, squad: [], reportCount: 0, squadGoalSum: 0, training: [], coaches: [], gameDiscipline: [] });
       }
     }
     await sleep(400);

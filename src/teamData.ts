@@ -87,6 +87,7 @@ type RawTeam = {
   squadGoalSum?: number;
   training?: { day: string; time: string; venue: string }[];
   coaches?: string[];
+  gameDiscipline?: GameDiscipline[];
 };
 
 type Snapshot = {
@@ -229,6 +230,17 @@ function enrichTraining(raw: RawTeam['training']): TrainingSlot[] {
   });
 }
 
+/** Disziplin und Ergebnis eines Spiels (aus dem offiziellen Spielbericht). */
+export type GameDiscipline = {
+  date: string;
+  opponent: string;
+  gf: number;
+  ga: number;
+  twoMin: number;
+  yellow: number;
+  red: number;
+};
+
 export type TeamProfile = {
   key: string;
   shortName: string;
@@ -252,6 +264,7 @@ export type TeamProfile = {
   gameLog: GameLogEntry[];
   matches: MatchCard[];
   training: TrainingSlot[];
+  gameDiscipline: GameDiscipline[];
   updated: string | null;
   source: string;
 };
@@ -607,6 +620,7 @@ function buildProfile(team: RawTeam): TeamProfile {
     gameLog,
     matches: [...upcoming, ...completed],
     training: enrichTraining(team.training),
+    gameDiscipline: [...(team.gameDiscipline ?? [])].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '')),
     updated: league.updated,
     source: snapshot.source,
   };

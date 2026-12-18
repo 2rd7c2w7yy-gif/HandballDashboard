@@ -78,6 +78,7 @@ import {
 } from './teamData';
 import { fetchRemoteSnapshot, isStale, loadLocalSnapshot, saveLocalSnapshot, saveLastRefresh, refreshCooldownRemaining } from './liveSync';
 import { buildStatusSources, answerQuestion } from './assistant';
+import DisciplineDefenseCard from './DisciplineDefenseCard';
 
 
 // --- SMALL UI HELPERS ---
@@ -2507,6 +2508,9 @@ export default function App() {
                   </div>
                 </div>
               </div>
+
+              {/* KENNZAHL: DISZIPLIN & ABWEHR (2-MIN-Strafen vs. Gegentore je Spiel) */}
+              <DisciplineDefenseCard gameDiscipline={team.gameDiscipline} teamLabel={team.shortName} />
 
               {/* SECTION 2: INTERACTIVE SEASON GOAL TREND & HALFTIME ANALYSIS */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

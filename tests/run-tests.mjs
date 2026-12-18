@@ -198,7 +198,27 @@ for (const t of teamData.TEAM_LIST) {
   if (p.hasSquad) {
     const sum = p.squad.reduce((a, pl) => a + pl.goals, 0);
     check(`Plausibel ${t.key}: Kader-Torsumme = Tabellentore`, !jsg || sum === jsg.goalsFor, `${sum} vs ${jsg?.goalsFor}`);
+    const gd = p.gameDiscipline;
+    if (gd.length) {
+      const sum2 = gd.reduce((a, g) => a + g.twoMin, 0);
+      const squad2 = p.squad.reduce((a, pl) => a + pl.twoMin, 0);
+      check(`Plausibel ${t.key}: 2-Min je Spiel = Kader-Summe`, sum2 === squad2, `${sum2} vs ${squad2}`);
+      check(`Plausibel ${t.key}: gameDiscipline-Summen (Tore)`, gd.reduce((a, g) => a + g.gf, 0) <= jsg?.goalsFor ?? sum);
+    }
   }
+}
+
+// Kennzahl Disziplin & Abwehr: Pearson + Median-Split
+const dCard = await import(await bundle('src/discipline.ts', 'discipline.mjs'));
+check('Pearson: perfekter positiver Zusammenhang', dCard.pearson([1, 2, 3], [2, 4, 6]) > 0.99);
+check('Pearson: perfekter negativer Zusammenhang', dCard.pearson([1, 2, 3], [6, 4, 2]) < -0.99);
+check('Pearson: keiner (Zufall)', Math.abs(dCard.pearson([1, 2, 3, 4], [3, 1, 4, 2])) < 0.1);
+check('Pearson: zu wenige Punkte -> 0', dCard.pearson([1, 2], [1, 2]) === 0);
+{
+  const WB = teamData.buildTeamProfile('wB');
+  const r = dCard.pearson(WB.gameDiscipline.map((g) => g.twoMin), WB.gameDiscipline.map((g) => g.ga));
+  check('Kennzahl wB: Korrelation im gueltigen Bereich', r >= -1 && r <= 1, String(r));
+  check('Kennzahl wB: 10 Spiele mit Disziplindaten', WB.gameDiscipline.length === 10, String(WB.gameDiscipline.length));
 }
 
 // Live-Sync: Staleness + applyLiveSnapshot
@@ -443,6 +463,7 @@ check('Analyse: Formel-Details aufklappbar', text().includes('Praxis-Beispiel ST
 check('Analyse: Formel-Beispiel nennt ST 9 & ST 10', text().includes('Praxis-Beispiel ST 9 & ST 10'));
 check('Analyse: Formel-Beispiel mit Einzelwerten', /S = \d+,\d/.test(text()) && /Spielstärke von \d+,\d/.test(text()));
 check('Analyse: Head-to-Head', text().includes('Head-to-Head Vergleich'));
+check('Analyse: Kennzahl Disziplin & Abwehr sichtbar', text().includes('Disziplin & Abwehr') && text().includes('Korrelation Strafen'));
 check('Analyse: 7m-Bilanz', text().includes('7-Meter-Bilanz'));
 
 // F) Live-Sync / Statusbericht
