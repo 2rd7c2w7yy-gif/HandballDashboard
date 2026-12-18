@@ -8,7 +8,7 @@
  *
  * Aufruf: npm run test:ui
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -467,6 +467,22 @@ check('Analyse: Kennzahl Disziplin & Abwehr sichtbar', text().includes('Diszipli
 check('Analyse: Y-Achsen-Beschriftung Benchmark (Ø Gegentore / Spiel)', text().includes('Ø Gegentore / Spiel'));
 check('Analyse: Y-Achsen-Beschriftung Disziplin-Chart (Gegentore-Label vorhanden)', [...document.querySelectorAll('span[aria-label^="Y-Achse"]')].length >= 2, String([...document.querySelectorAll('span[aria-label^="Y-Achse"]')].length));
 check('Analyse: 7m-Bilanz', text().includes('7-Meter-Bilanz'));
+check('Analyse: Top-5 nach Quote sichtbar', text().includes('Top-5 nach Quote') && text().includes('mind. 3 Versuche'));
+// Top-5 nach Quote: Erwartung datengetrieben aus leagues.json (gleiche Formel wie App: mind. 3 Versuche, Quote absteigend)
+const leaguesJson = JSON.parse(readFileSync(resolve(root, 'src/data/leagues.json'), 'utf-8'));
+const wBSquad = leaguesJson.teams.find((t) => t.key === 'wB').squad;
+const expectedQuota = wBSquad
+  .filter((p) => p.sevenMAttempts >= 3)
+  .map((p) => ({ name: p.name, pct: (p.sevenMGoals / p.sevenMAttempts) * 100, goals: p.sevenMGoals, attempts: p.sevenMAttempts }))
+  .sort((a, b) => b.pct - a.pct || b.goals - a.goals)
+  .slice(0, 5);
+const quotaBlock = [...document.querySelectorAll('span')].find((s) => s.textContent.trim() === 'Top-5 nach Quote')?.parentElement?.parentElement?.textContent || '';
+check('Analyse: 7m-Quote-Ranking enthaelt alle Top-Schuetzinnen', expectedQuota.every((p) => quotaBlock.includes(p.name)), expectedQuota.map((p) => p.name).join(', '));
+check('Analyse: 7m-Quote-Ranking zeigt Quoten & Versuche', expectedQuota.every((p) => quotaBlock.includes(`${p.name}${p.pct.toFixed(1).replace('.', ',')}%${p.goals}/${p.attempts}`)), 'Name+Quote+Versuche');
+check('Analyse: 7m-Quote-Ranking sortiert (absteigende Quote, Reihenfolge im Block)', (() => {
+  const pos = expectedQuota.map((p) => quotaBlock.indexOf(p.name));
+  return pos.every((v) => v >= 0) && pos.every((v, i, a) => i === 0 || a[i - 1] < v);
+})(), 'Reihenfolge');
 
 // F) Live-Sync / Statusbericht
 await click('Live-Sync & Quellen');

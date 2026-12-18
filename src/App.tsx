@@ -644,7 +644,13 @@ export default function App() {
     const attempts = squad.reduce((s, p) => s + p.sevenMAttempts, 0);
     const pct = attempts > 0 ? (goals / attempts) * 100 : 0;
     const topShooter = [...squad].filter(p => p.sevenMAttempts > 0).sort((a, b) => b.sevenMGoals - a.sevenMGoals)[0];
-    return { goals, attempts, pct, topShooter };
+    // Top-5 nach Quote (mindestens 3 Versuche, damit Einzelwuerfe die Liste nicht verzerren)
+    const topByQuota = squad
+      .filter(p => p.sevenMAttempts >= 3)
+      .map(p => ({ ...p, pct: (p.sevenMGoals / p.sevenMAttempts) * 100 }))
+      .sort((a, b) => b.pct - a.pct || b.sevenMGoals - a.sevenMGoals)
+      .slice(0, 5);
+    return { goals, attempts, pct, topShooter, topByQuota };
   }, [squad]);
 
   // Dynamic Standings Table based on Total / Home / Away Switch
@@ -2797,6 +2803,41 @@ export default function App() {
                       </span>
                     </div>
                   </div>
+
+                  {/* Top-5 der 7m-Schuetzen nach Quote (mindestens 3 Versuche) */}
+                  {sevenMStats.topByQuota.length > 0 && (
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
+                          Top-5 nach Quote
+                        </span>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                          mind. 3 Versuche
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {sevenMStats.topByQuota.map((p, i) => (
+                          <div key={p.id} className="flex items-center gap-2.5">
+                            <span className="w-5 h-5 rounded-md bg-slate-200 dark:bg-slate-700 text-[11px] font-black flex items-center justify-center flex-shrink-0 text-slate-700 dark:text-slate-200">
+                              {i + 1}
+                            </span>
+                            <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate flex-1">
+                              {p.name}
+                            </span>
+                            <div className="w-24 sm:w-32 h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex-shrink-0">
+                              <div className="bg-emerald-500 h-full" style={{ width: `${p.pct}%` }} />
+                            </div>
+                            <span className="text-xs font-black tabular-nums text-emerald-700 dark:text-emerald-400 w-14 text-right flex-shrink-0">
+                              {fmt1(p.pct)}%
+                            </span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums w-12 text-right flex-shrink-0">
+                              {p.sevenMGoals}/{p.sevenMAttempts}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Torwart-Paraden stehen nicht in den Spielberichten */}
                   <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-[11px] text-slate-500 dark:text-slate-400">
