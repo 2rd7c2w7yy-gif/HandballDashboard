@@ -464,6 +464,8 @@ check('Analyse: Formel-Beispiel nennt ST 9 & ST 10', text().includes('Praxis-Bei
 check('Analyse: Formel-Beispiel mit Einzelwerten', /S = \d+,\d/.test(text()) && /Spielstärke von \d+,\d/.test(text()));
 check('Analyse: Head-to-Head', text().includes('Head-to-Head Vergleich'));
 check('Analyse: Kennzahl Disziplin & Abwehr sichtbar', text().includes('Disziplin & Abwehr') && text().includes('Korrelation Strafen'));
+check('Analyse: Y-Achsen-Beschriftung Benchmark (Ø Gegentore / Spiel)', text().includes('Ø Gegentore / Spiel'));
+check('Analyse: Y-Achsen-Beschriftung Disziplin-Chart (Gegentore-Label vorhanden)', [...document.querySelectorAll('span[aria-label^="Y-Achse"]')].length >= 2, String([...document.querySelectorAll('span[aria-label^="Y-Achse"]')].length));
 check('Analyse: 7m-Bilanz', text().includes('7-Meter-Bilanz'));
 
 // F) Live-Sync / Statusbericht

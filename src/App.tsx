@@ -2900,26 +2900,34 @@ export default function App() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                  <div className="lg:col-span-7 h-72 sm:h-80 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <ScatterChart margin={{ top: 15, right: 20, bottom: 15, left: -10 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#1e293b' : '#e2e8f0'} />
-                        <XAxis
-                          type="number"
-                          dataKey="avgFor"
-                          name="Ø Tore"
-                          domain={[17, 33]}
-                          tick={{ fontSize: 11, fill: darkMode ? '#94a3b8' : '#475569' }}
-                          label={{ value: 'Ø Erzielte Tore / Spiel →', position: 'insideBottom', offset: -8, fontSize: 11, fill: '#94a3b8' }}
-                        />
-                        <YAxis
-                          type="number"
-                          dataKey="avgAgainst"
-                          name="Ø Gegentore"
-                          domain={[16, 34]}
-                          tick={{ fontSize: 11, fill: darkMode ? '#94a3b8' : '#475569' }}
-                          label={{ value: 'Ø Gegentore / Spiel', angle: -90, position: 'insideLeft', fontSize: 11, fill: '#94a3b8' }}
-                        />
+                  <div className="lg:col-span-7">
+                    <div className="flex items-stretch gap-1">
+                      <span
+                        className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap select-none self-center"
+                        style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+                        aria-label="Y-Achse: Ø Gegentore pro Spiel"
+                      >
+                        Ø Gegentore / Spiel →
+                      </span>
+                      <div className="flex-1 h-72 sm:h-80 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <ScatterChart margin={{ top: 15, right: 20, bottom: 15, left: -10 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#1e293b' : '#e2e8f0'} />
+                            <XAxis
+                              type="number"
+                              dataKey="avgFor"
+                              name="Ø Tore"
+                              domain={[17, 33]}
+                              tick={{ fontSize: 11, fill: darkMode ? '#94a3b8' : '#475569' }}
+                              label={{ value: 'Ø Erzielte Tore / Spiel →', position: 'insideBottom', offset: -8, fontSize: 11, fill: '#94a3b8' }}
+                            />
+                            <YAxis
+                              type="number"
+                              dataKey="avgAgainst"
+                              name="Ø Gegentore"
+                              domain={[16, 34]}
+                              tick={{ fontSize: 11, fill: darkMode ? '#94a3b8' : '#475569' }}
+                            />
                         <ZAxis type="number" dataKey="ptsPlus" range={[90, 260]} />
                         <Tooltip content={<CustomScatterTooltip />} />
                         <ReferenceLine x={leagueAvgGoals} stroke="#64748b" strokeDasharray="4 4" />
@@ -2934,8 +2942,10 @@ export default function App() {
                             />
                           ))}
                         </Scatter>
-                      </ScatterChart>
-                    </ResponsiveContainer>
+                          </ScatterChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Offense & Defense Top Rankings Side List */}

@@ -82,29 +82,36 @@ export default function DisciplineDefenseCard({ gameDiscipline, teamLabel }: Pro
         </div>
       </div>
 
-      <div className="mt-5 h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <ScatterChart margin={{ top: 10, right: 20, left: -12, bottom: 20 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" />
-            <XAxis
-              type="number"
-              dataKey="twoMin"
-              name="2-Min-Strafen"
-              domain={[0, 'dataMax + 1']}
-              tickCount={Math.max(2, (Math.max(...xs) ?? 0) + 1)}
-              label={{ value: 'Eigene 2-Minuten-Strafen', position: 'insideBottom', offset: -12, fontSize: 11 }}
-              stroke="#94a3b8"
-              tick={{ fontSize: 11 }}
-            />
-            <YAxis
-              type="number"
-              dataKey="ga"
-              name="Gegentore"
-              domain={[0, 'dataMax + 2']}
-              label={{ value: 'Gegentore', angle: -90, position: 'insideLeft', fontSize: 11 }}
-              stroke="#94a3b8"
-              tick={{ fontSize: 11 }}
-            />
+      <div className="mt-5 flex items-stretch gap-1">
+        <span
+          className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap select-none self-center"
+          style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+          aria-label="Y-Achse: Gegentore"
+        >
+          Gegentore →
+        </span>
+        <div className="flex-1 h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <ScatterChart margin={{ top: 10, right: 20, left: -12, bottom: 20 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" />
+              <XAxis
+                type="number"
+                dataKey="twoMin"
+                name="2-Min-Strafen"
+                domain={[0, 'dataMax + 1']}
+                tickCount={Math.max(2, (Math.max(...xs) ?? 0) + 1)}
+                label={{ value: 'Eigene 2-Minuten-Strafen', position: 'insideBottom', offset: -12, fontSize: 11 }}
+                stroke="#94a3b8"
+                tick={{ fontSize: 11 }}
+              />
+              <YAxis
+                type="number"
+                dataKey="ga"
+                name="Gegentore"
+                domain={[0, 'dataMax + 2']}
+                stroke="#94a3b8"
+                tick={{ fontSize: 11 }}
+              />
             <Tooltip
               content={({ active, payload }: { active?: boolean; payload?: any[] }) => {
                 if (!active || !payload?.length) return null;
@@ -137,8 +144,9 @@ export default function DisciplineDefenseCard({ gameDiscipline, teamLabel }: Pro
                 <Cell key={i} fill={d.ga > avgGa ? '#dc2626' : '#0e7490'} />
               ))}
             </Scatter>
-          </ScatterChart>
-        </ResponsiveContainer>
+            </ScatterChart>
+          </ResponsiveContainer>
+        </div>
       </div>
 
       <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 text-xs sm:text-sm">
