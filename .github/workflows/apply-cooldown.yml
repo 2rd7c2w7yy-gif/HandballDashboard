@@ -1,0 +1,147 @@
+name: Cooldown-Patch (15-Minuten-Sperre)
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/apply-cooldown.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Patch schreiben und anwenden
+        run: |
+          cat > /tmp/cooldown.patch <<'PATCH'
+          diff --git a/src/App.tsx b/src/App.tsx
+          index 2c99711..52d1c19 100644
+          --- a/src/App.tsx
+          +++ b/src/App.tsx
+          @@ -76,7 +76,7 @@ import {
+             SNAPSHOT_INFO,
+             applyLiveSnapshot,
+           } from './teamData';
+          -import { fetchRemoteSnapshot, isStale, loadLocalSnapshot, saveLocalSnapshot } from './liveSync';
+          +import { fetchRemoteSnapshot, isStale, loadLocalSnapshot, saveLocalSnapshot, saveLastRefresh, refreshCooldownRemaining } from './liveSync';
+           import { buildStatusSources, answerQuestion } from './assistant';
+           
+           
+          @@ -193,6 +193,7 @@ export default function App() {
+               // 2) bei veraltetem Snapshot (> 24 h) automatisch den neuesten Stand holen
+               if (isStale(SNAPSHOT_INFO.fetchedAt)) {
+                 setIsSyncing(true);
+          +      saveLastRefresh();
+                 fetchRemoteSnapshot()
+                   .then((remote) => {
+                     const applied = applyRemote(remote, true);
+          @@ -212,8 +213,14 @@ export default function App() {
+             // Header-Schaltfläche „Aktualisieren“: holt immer den neuesten Snapshot von GitHub
+             const handleRefresh = async () => {
+               if (isSyncing) return;
+          +    const remaining = refreshCooldownRemaining();
+          +    if (remaining > 0) {
+          +      setSyncNote(`Ressourcenschonung: nächste Aktualisierung frühestens in ${Math.ceil(remaining / 60000)} Min möglich.`);
+          +      return;
+          +    }
+               setIsSyncing(true);
+               setSyncNote(null);
+          +    saveLastRefresh();
+               const remote = await fetchRemoteSnapshot();
+               if (remote && applyLiveSnapshot(remote.data)) {
+                 saveLocalSnapshot(remote);
+          @@ -1171,7 +1178,7 @@ export default function App() {
+                             onClick={handleRefresh}
+                             disabled={isSyncing}
+                             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-xs font-bold transition cursor-pointer shadow-sm"
+          -                  title="Neuesten Datenstand von GitHub laden (automatisch täglich, wenn die Seite aufgerufen wird)"
+          +                  title="Neuesten Datenstand von GitHub laden – frühestens alle 15 Minuten (zusätzlich täglich automatisch)"
+                           >
+                             <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                             <span className="hidden sm:inline">{isSyncing ? 'Aktualisiere…' : 'Aktualisieren'}</span>
+          diff --git a/src/liveSync.ts b/src/liveSync.ts
+          index ad1d916..9b4b285 100644
+          --- a/src/liveSync.ts
+          +++ b/src/liveSync.ts
+          @@ -13,6 +13,39 @@ export const REMOTE_SNAPSHOT_URL =
+           export const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
+           
+           const LS_KEY = 'hbd-live-snapshot';
+          +const LS_LAST_REFRESH = 'hbd-last-refresh';
+          +
+          +/** Sperrfrist für die manuelle Aktualisierung (Ressourcenschonung). */
+          +export const REFRESH_COOLDOWN_MS = 15 * 60 * 1000;
+          +
+          +/** Zeitstempel der letzten ausgeführten Aktualisierung speichern. */
+          +export function saveLastRefresh(ts: number = Date.now()): void {
+          +  try {
+          +    localStorage.setItem(LS_LAST_REFRESH, String(ts));
+          +  } catch {
+          +    /* ignorieren */
+          +  }
+          +}
+          +
+          +/** Zeitstempel der letzten Aktualisierung (null, falls nie ausgeführt). */
+          +export function loadLastRefresh(): number | null {
+          +  try {
+          +    const raw = localStorage.getItem(LS_LAST_REFRESH);
+          +    const ts = raw ? Number(raw) : NaN;
+          +    return Number.isFinite(ts) ? ts : null;
+          +  } catch {
+          +    return null;
+          +  }
+          +}
+          +
+          +/**
+          + * Verbleibende Sperrfrist in Millisekunden (0 = Aktualisierung erlaubt).
+          + * `last` überschreibt den localStorage-Wert (für Tests).
+          + */
+          +export function refreshCooldownRemaining(now: number = Date.now(), last: number | null = loadLastRefresh()): number {
+          +  if (last === null) return 0;
+          +  return Math.max(0, last + REFRESH_COOLDOWN_MS - now);
+          +}
+           
+           /** true, wenn der Snapshot älter als 24 h ist. */
+           export function isStale(fetchedAt: string, now: number = Date.now()): boolean {
+          diff --git a/tests/run-tests.mjs b/tests/run-tests.mjs
+          index 37d7a9a..35a2d2c 100644
+          --- a/tests/run-tests.mjs
+          +++ b/tests/run-tests.mjs
+          @@ -206,6 +206,10 @@ check('isStale: frischer Stand nicht stale', liveSync.isStale(new Date(Date.now(
+           check('isStale: 25 h alter Stand ist stale', liveSync.isStale(new Date(Date.now() - 25 * 3600_000).toISOString()) === true);
+           check('isStale: ungültiges Datum ist stale', liveSync.isStale('kaputt') === true);
+           check('applyLiveSnapshot: ungültige Daten abgelehnt', teamData.applyLiveSnapshot({ foo: 1 }) === false);
+          +check('Cooldown: ohne letzte Aktualisierung sofort erlaubt', liveSync.refreshCooldownRemaining(Date.now(), null) === 0);
+          +check('Cooldown: vor 5 Minuten gesperrt', liveSync.refreshCooldownRemaining(1_000_000, 1_000_000 - 5 * 60_000) > 0);
+          +check('Cooldown: nach 15 Minuten wieder frei', liveSync.refreshCooldownRemaining(1_000_000, 1_000_000 - 15 * 60_000) === 0);
+          +check('Cooldown: Sperrfrist genau 15 Minuten', liveSync.REFRESH_COOLDOWN_MS === 15 * 60_000);
+           {
+             const clone = JSON.parse(JSON.stringify(teamData.currentSnapshot()));
+             const future = new Date(Date.now() + 3600_000).toISOString();
+          
+          PATCH
+          if git apply --check /tmp/cooldown.patch 2>/dev/null; then
+            git apply /tmp/cooldown.patch
+            echo "Patch angewendet."
+          elif grep -q "REFRESH_COOLDOWN_MS" src/liveSync.ts; then
+            echo "Patch bereits angewendet - nichts zu tun."
+          else
+            echo "Patch passt nicht auf den Kontext!" >&2
+            exit 1
+          fi
+
+      - name: Committen und pushen
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "Keine Änderungen."
+            exit 0
+          fi
+          git add -A
+          git commit -m 'Aktualisieren-Schaltflaeche: 15-Minuten-Sperrfrist (Ressourcenschonung)' -m 'Generated by Mistral Vibe. Co-Authored-By: Mistral Vibe <vibe@mistral.ai>'
+          git push
