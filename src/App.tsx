@@ -1177,11 +1177,11 @@ export default function App() {
                 <button
                   onClick={handleRefresh}
                   disabled={isSyncing}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-xs font-bold transition cursor-pointer shadow-sm"
+                  className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-xs font-bold transition cursor-pointer shadow-sm"
                   title="Neuesten Datenstand von GitHub laden – frühestens alle 15 Minuten (zusätzlich täglich automatisch)"
                 >
                   <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-                  <span className="hidden sm:inline">{isSyncing ? 'Aktualisiere…' : 'Aktualisieren'}</span>
+                  <span>{isSyncing ? 'Aktualisiere…' : 'Aktualisieren'}</span>
                 </button>
                 <button
                   onClick={() => setDarkMode(!darkMode)}

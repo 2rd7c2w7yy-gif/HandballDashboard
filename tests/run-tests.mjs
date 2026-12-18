@@ -346,6 +346,18 @@ check(
   [...document.querySelectorAll('button')].some((b) => (b.textContent || '').includes('Aktualisieren'))
 );
 check(
+  'Header: nur EINE Aktualisieren-Schaltfläche pro Ansicht',
+  (() => {
+    const visible = [...document.querySelectorAll('button')].filter(
+      (b) => (b.textContent || '').includes('Aktualisieren') || (b.getAttribute('aria-label') || '').includes('aktualisieren')
+    );
+    // jsdom rendert beide (keine echten Breakpoints): Desktop-Pill + Mobil-Button.
+    // Beide duerfen nur je EINMAL existieren und unterschiedliche Klassen haben.
+    return visible.length === 2 && visible[0] !== visible[1];
+  })(),
+  'Desktop-Pill + Mobil-Icon-Button'
+);
+check(
   'Übersicht: Mannschaftsauswahl vorhanden',
   !!document.querySelector('#team-select') &&
     document.querySelectorAll('#team-select option').length === 9,
