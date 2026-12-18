@@ -76,7 +76,7 @@ import {
   SNAPSHOT_INFO,
   applyLiveSnapshot,
 } from './teamData';
-import { fetchRemoteSnapshot, isStale, loadLocalSnapshot, saveLocalSnapshot } from './liveSync';
+import { fetchRemoteSnapshot, isStale, loadLocalSnapshot, saveLocalSnapshot, saveLastRefresh, refreshCooldownRemaining } from './liveSync';
 import { buildStatusSources, answerQuestion } from './assistant';
 
 
@@ -193,6 +193,7 @@ export default function App() {
     // 2) bei veraltetem Snapshot (> 24 h) automatisch den neuesten Stand holen
     if (isStale(SNAPSHOT_INFO.fetchedAt)) {
       setIsSyncing(true);
+      saveLastRefresh();
       fetchRemoteSnapshot()
         .then((remote) => {
           const applied = applyRemote(remote, true);
@@ -212,8 +213,14 @@ export default function App() {
   // Header-Schaltfläche „Aktualisieren“: holt immer den neuesten Snapshot von GitHub
   const handleRefresh = async () => {
     if (isSyncing) return;
+    const remaining = refreshCooldownRemaining();
+    if (remaining > 0) {
+      setSyncNote(`Ressourcenschonung: nächste Aktualisierung frühestens in ${Math.ceil(remaining / 60000)} Min möglich.`);
+      return;
+    }
     setIsSyncing(true);
     setSyncNote(null);
+    saveLastRefresh();
     const remote = await fetchRemoteSnapshot();
     if (remote && applyLiveSnapshot(remote.data)) {
       saveLocalSnapshot(remote);
@@ -1171,7 +1178,7 @@ export default function App() {
                   onClick={handleRefresh}
                   disabled={isSyncing}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-xs font-bold transition cursor-pointer shadow-sm"
-                  title="Neuesten Datenstand von GitHub laden (automatisch täglich, wenn die Seite aufgerufen wird)"
+                  title="Neuesten Datenstand von GitHub laden – frühestens alle 15 Minuten (zusätzlich täglich automatisch)"
                 >
                   <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
                   <span className="hidden sm:inline">{isSyncing ? 'Aktualisiere…' : 'Aktualisieren'}</span>

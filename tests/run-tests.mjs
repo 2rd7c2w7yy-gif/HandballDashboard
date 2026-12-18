@@ -206,6 +206,10 @@ check('isStale: frischer Stand nicht stale', liveSync.isStale(new Date(Date.now(
 check('isStale: 25 h alter Stand ist stale', liveSync.isStale(new Date(Date.now() - 25 * 3600_000).toISOString()) === true);
 check('isStale: ungültiges Datum ist stale', liveSync.isStale('kaputt') === true);
 check('applyLiveSnapshot: ungültige Daten abgelehnt', teamData.applyLiveSnapshot({ foo: 1 }) === false);
+check('Cooldown: ohne letzte Aktualisierung sofort erlaubt', liveSync.refreshCooldownRemaining(Date.now(), null) === 0);
+check('Cooldown: vor 5 Minuten gesperrt', liveSync.refreshCooldownRemaining(1_000_000, 1_000_000 - 5 * 60_000) > 0);
+check('Cooldown: nach 15 Minuten wieder frei', liveSync.refreshCooldownRemaining(1_000_000, 1_000_000 - 15 * 60_000) === 0);
+check('Cooldown: Sperrfrist genau 15 Minuten', liveSync.REFRESH_COOLDOWN_MS === 15 * 60_000);
 {
   const clone = JSON.parse(JSON.stringify(teamData.currentSnapshot()));
   const future = new Date(Date.now() + 3600_000).toISOString();

@@ -13,6 +13,39 @@ export const REMOTE_SNAPSHOT_URL =
 export const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 
 const LS_KEY = 'hbd-live-snapshot';
+const LS_LAST_REFRESH = 'hbd-last-refresh';
+
+/** Sperrfrist für die manuelle Aktualisierung (Ressourcenschonung). */
+export const REFRESH_COOLDOWN_MS = 15 * 60 * 1000;
+
+/** Zeitstempel der letzten ausgeführten Aktualisierung speichern. */
+export function saveLastRefresh(ts: number = Date.now()): void {
+  try {
+    localStorage.setItem(LS_LAST_REFRESH, String(ts));
+  } catch {
+    /* ignorieren */
+  }
+}
+
+/** Zeitstempel der letzten Aktualisierung (null, falls nie ausgeführt). */
+export function loadLastRefresh(): number | null {
+  try {
+    const raw = localStorage.getItem(LS_LAST_REFRESH);
+    const ts = raw ? Number(raw) : NaN;
+    return Number.isFinite(ts) ? ts : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verbleibende Sperrfrist in Millisekunden (0 = Aktualisierung erlaubt).
+ * `last` überschreibt den localStorage-Wert (für Tests).
+ */
+export function refreshCooldownRemaining(now: number = Date.now(), last: number | null = loadLastRefresh()): number {
+  if (last === null) return 0;
+  return Math.max(0, last + REFRESH_COOLDOWN_MS - now);
+}
 
 /** true, wenn der Snapshot älter als 24 h ist. */
 export function isStale(fetchedAt: string, now: number = Date.now()): boolean {
