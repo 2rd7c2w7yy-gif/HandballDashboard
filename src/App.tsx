@@ -1213,35 +1213,53 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Mobile: Aktualisieren + Theme Toggle */}
-                <button
-                  onClick={handleRefresh}
-                  disabled={isSyncing}
-                  className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-xs font-bold transition"
-                  aria-label="Daten aktualisieren"
-                >
-                  <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-                </button>
-                <button
-                  onClick={() => setDarkMode(!darkMode)}
-                  className="lg:hidden p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
-                  aria-label="Design wechseln"
-                >
-                  {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
-                </button>
+                {/* Mobile: Aktualisieren + Theme Toggle + dezent Datenstand */}
+                <div className="lg:hidden flex flex-col items-end gap-1">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleRefresh}
+                      disabled={isSyncing}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-xs font-bold transition"
+                      aria-label="Daten aktualisieren"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                    </button>
+                    <button
+                      onClick={() => setDarkMode(!darkMode)}
+                      className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                      aria-label="Design wechseln"
+                    >
+                      {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
+                    </button>
+                  </div>
+                  <span
+                    className="text-[10px] text-slate-400 dark:text-slate-500 whitespace-nowrap"
+                    title="handball4all-Snapshot – über „Aktualisieren“ wird der neueste Stand geladen; zusätzlich läuft täglich ein automatischer Abgleich."
+                  >
+                    Stand: {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)}
+                  </span>
+                </div>
               </div>
 
               {/* Theme-Umschalter (Desktop) + Aktualisieren */}
               <div className="flex items-center justify-end gap-2">
-                <button
-                  onClick={handleRefresh}
-                  disabled={isSyncing}
-                  className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-xs font-bold transition cursor-pointer shadow-sm"
-                  title="Neuesten Datenstand von GitHub laden – frühestens alle 15 Minuten (zusätzlich täglich automatisch)"
-                >
-                  <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-                  <span>{isSyncing ? 'Aktualisiere…' : 'Aktualisieren'}</span>
-                </button>
+                <div className="hidden lg:flex flex-col items-end gap-1">
+                  <button
+                    onClick={handleRefresh}
+                    disabled={isSyncing}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-xs font-bold transition cursor-pointer shadow-sm"
+                    title="Neuesten Datenstand von GitHub laden – frühestens alle 15 Minuten (zusätzlich täglich automatisch)"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                    <span>{isSyncing ? 'Aktualisiere…' : 'Aktualisieren'}</span>
+                  </button>
+                  <span
+                    className="text-[10px] text-slate-400 dark:text-slate-500 whitespace-nowrap"
+                    title="handball4all-Snapshot – über „Aktualisieren“ wird der neueste Stand geladen; zusätzlich läuft täglich ein automatischer Abgleich."
+                  >
+                    Stand: {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)}
+                  </span>
+                </div>
                 <button
                   onClick={() => setDarkMode(!darkMode)}
                   className="hidden lg:inline-flex p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
@@ -1318,16 +1336,6 @@ export default function App() {
                   </div>
                 </button>
               )}
-
-              {/* Snapshot-Hinweis: Datenstand und Aktualisierungs-Workflow */}
-              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-                <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
-                <span>
-                  <strong>Datenstand:</strong> handball4all-Snapshot vom {formatFetchedAt(SNAPSHOT_INFO.fetchedAt)}.
-                  Spiele nach diesem Tag werden als „anstehend“ geführt, auch wenn sie inzwischen gespielt sind.
-                  Über die Schaltfläche <strong>„Aktualisieren“</strong> oben im Header wird der neueste Stand geladen; zusätzlich läuft täglich ein automatischer Abgleich.
-                </span>
-              </div>
 
               {/* Top KPI Cards Grid (Enhanced with Form, Relative Strength & Shot Efficiency) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

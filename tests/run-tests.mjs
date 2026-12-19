@@ -440,8 +440,9 @@ check(
 );
 check(
   'Übersicht: Snapshot-Zeitstempel sichtbar',
-  /Daten: handball4all-Snapshot vom \d{2}\.\d{2}\.\d{4}/.test(text())
+  /Stand: \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} Uhr/.test(text())
 );
+check('Übersicht: kein großer Datenstand-Banner mehr', !text().includes('Spiele nach diesem Tag'));
 
 // A2) Heute Live (Live-Ticker)
 const todayIsoUI = liveMod.localDayIso(new Date());
