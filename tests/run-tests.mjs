@@ -128,11 +128,17 @@ check(
   WA_UPCOMING.every((m) => !m.isoDate || m.isoDate.slice(0, 10) >= SNAP_DAY_TEST),
   WA_UPCOMING.map((m) => m.dateStr).join(' | ')
 );
-const WA_STALE = WA_P.matches.find((m) => m.status === 'completed' && m.score === '–:–');
+const WA_RECON = WA_P.matches.find((m) => m.reconstructed);
 check(
-  'Spiele: vergangener Termin ohne Ergebnis ist abgeschlossen (neutral, –:–)',
-  !!WA_STALE && !WA_STALE.resultType && (WA_STALE.report ?? '').includes('nicht erfasst'),
-  WA_STALE ? WA_STALE.dateStr + ' ' + (WA_STALE.report ?? '').slice(0, 40) : 'fehlt'
+  'Spiele: fehlender Bericht der wA als 0:0-Wertung rekonstruiert (Sieg)',
+  !!WA_RECON && WA_RECON.score === '0:0' && WA_RECON.resultType === 'win' && (WA_RECON.report ?? '').includes('rekonstruiert') && !WA_RECON.htScore,
+  WA_RECON ? WA_RECON.dateStr + ' ' + WA_RECON.score + ' ' + (WA_RECON.resultType ?? '') + ' | ' + (WA_RECON.report ?? '').slice(0, 60) : 'fehlt'
+);
+const waReconLogEntry = WA_P.gameLog.find((e) => e.date.includes('05.12.2026'));
+check(
+  'Spiele: rekonstruierte Wertung steht im Spiellog (S, 0:0)',
+  !!waReconLogEntry && waReconLogEntry.result === 'S' && waReconLogEntry.gf === 0 && waReconLogEntry.ga === 0,
+  waReconLogEntry ? waReconLogEntry.date + ' ' + waReconLogEntry.result + ' ' + waReconLogEntry.gf + ':' + waReconLogEntry.ga : 'fehlt'
 );
 const waLeagueForNext = snapForLive.leagues[WA_P.leagueId];
 const waSideForNext = [...new Set(waLeagueForNext.games.flatMap((g) => [g.home, g.guest]))].find((n) => /ilves|ladb/i.test(n));
@@ -821,7 +827,7 @@ check('Wechsel wA: Liga genannt', text().includes('weibliche A-Jugend Bezirkslig
 await click('Tabelle & Liga');
 check('Wechsel wA: Tabelle mit 6 Teams', document.querySelectorAll('table tbody tr').length === 6, String(document.querySelectorAll('table tbody tr').length));
 await click('Statistiken & Analyse');
-check('Wechsel wA: Verlauf bis ST 4', text().includes('ST 1 – 4'), text().slice(0, 90));
+check('Wechsel wA: Verlauf bis ST ' + WA_P.gameLog.length, text().includes(`ST 1 – ${WA_P.gameLog.length}`), text().slice(0, 90));
 
 await setSelect(teamSelect, 'd1');
 await click('Übersicht');

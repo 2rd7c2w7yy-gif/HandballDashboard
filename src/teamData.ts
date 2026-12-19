@@ -42,6 +42,11 @@ type RawGame = {
   gymStreet: string;
   gymTown: string;
   reportId: string;
+  /**
+   * Ergebnis aus offiziellen Tabellendaten rekonstruiert (Spiel ohne Bericht,
+   * aber von der Liga mit Wertung verbucht): Sieger aus Sicht des Heimteams.
+   */
+  reconstructed?: 'home' | 'guest' | 'draw';
 };
 
 type RawLeague = {
@@ -183,6 +188,8 @@ export type MatchCard = {
   mapsQuery: string;
   status: 'upcoming' | 'completed';
   highlight: boolean;
+  /** true, wenn das Ergebnis aus offiziellen Tabellendaten rekonstruiert wurde. */
+  reconstructed?: boolean;
   note?: string;
   score?: string;
   htScore?: string;
@@ -284,11 +291,12 @@ const WEEKDAYS_DE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const SNAPSHOT_DAY = (snapshot.fetchedAt ?? new Date().toISOString()).slice(0, 10);
 
 const isPlayed = (g: RawGame) =>
-  g.goalsHome !== null &&
-  g.goalsGuest !== null &&
-  g.reportId !== '0' &&
-  !!g.date &&
-  g.date <= SNAPSHOT_DAY;
+  (g.reconstructed !== undefined) ||
+  (g.goalsHome !== null &&
+    g.goalsGuest !== null &&
+    g.reportId !== '0' &&
+    !!g.date &&
+    g.date <= SNAPSHOT_DAY);
 
 /**
  * Vergangenes Spiel, dessen Ergebnis vom Verband (noch) nicht erfasst wurde
@@ -299,6 +307,15 @@ const isPlayed = (g: RawGame) =>
 const isPastWithoutResult = (g: RawGame) => !isPlayed(g) && !!g.date && g.date < SNAPSHOT_DAY;
 
 const outcome = (own: number, other: number): 'S' | 'U' | 'N' => (own > other ? 'S' : own === other ? 'U' : 'N');
+
+/** Ergebnis eines Spiels aus Sicht der JSG; bei Rekonstruktion zaehlt die offizielle Wertung (0:0 kann Sieg/Niederlage sein). */
+function outcomeOfGame(g: RawGame, isHome: boolean): 'S' | 'U' | 'N' {
+  if (g.reconstructed) {
+    if (g.reconstructed === 'draw') return 'U';
+    return (g.reconstructed === 'home') === isHome ? 'S' : 'N';
+  }
+  return outcome((isHome ? g.goalsHome : g.goalsGuest) as number, (isHome ? g.goalsGuest : g.goalsHome) as number);
+}
 
 const points = (g: RawGame, side: 'home' | 'guest') => {
   if (!isPlayed(g)) return 0;
@@ -334,6 +351,87 @@ function buildNameResolver(league: RawLeague) {
     }
     return best.name;
   };
+}
+
+/**
+ * Rekonstruiert Ergebnisse vergangener Spiele ohne Spielbericht aus den
+ * offiziellen Tabellenwerten: Ist die Summe der erfassten Spiele kleiner
+ * als die offizielle Bilanz (Spiele/Tore/S-U-N), gehört die Differenz zu
+ * genau einem fehlenden Spiel. Nur wenn sie für BEIDE Teams eindeutig zu
+ * genau einem Spiel passt und torseitig konsistent ist, wird das
+ * Wertungsergebnis übernommen (z. B. 0:0-Wertungssieg).
+ */
+function reconstructLeague(league: RawLeague): RawGame[] {
+  if (!league.standings.length || !league.games.length) return league.games;
+  const resolve = buildNameResolver(league);
+
+  // Summen der erfassten Spiele je Tabellenteam
+  const agg = new Map<string, { played: number; gf: number; ga: number; w: number; d: number; l: number }>();
+  for (const g of league.games) {
+    if (g.reconstructed || !isPlayed(g)) continue;
+    const rows: Array<[string, number, number]> = [
+      [resolve(g.home), g.goalsHome as number, g.goalsGuest as number],
+      [resolve(g.guest), g.goalsGuest as number, g.goalsHome as number],
+    ];
+    for (const [name, gf, ga] of rows) {
+      const e = agg.get(name) ?? { played: 0, gf: 0, ga: 0, w: 0, d: 0, l: 0 };
+      e.played += 1;
+      e.gf += gf;
+      e.ga += ga;
+      if (gf > ga) e.w += 1;
+      else if (gf === ga) e.d += 1;
+      else e.l += 1;
+      agg.set(name, e);
+    }
+  }
+
+  // Offen je Team: offizielle Bilanz minus erfasste Spiele
+  const open = new Map<string, { count: number; gf: number; ga: number; w: number; d: number; l: number }>();
+  for (const row of league.standings) {
+    const a = agg.get(row.team) ?? { played: 0, gf: 0, ga: 0, w: 0, d: 0, l: 0 };
+    open.set(row.team, {
+      count: row.played - a.played,
+      gf: row.goalsFor - a.gf,
+      ga: row.goalsAgainst - a.ga,
+      w: row.won - a.w,
+      d: row.draw - a.d,
+      l: row.lost - a.l,
+    });
+  }
+
+  const games = league.games.map((g) => ({ ...g }));
+  let progress = true;
+  let guard = 0;
+  while (progress && guard++ < 10) {
+    progress = false;
+    for (const g of games) {
+      if (g.reconstructed || isPlayed(g)) continue;
+      if (!g.date || g.date >= SNAPSHOT_DAY) continue;
+      const home = resolve(g.home);
+      const guest = resolve(g.guest);
+      const oh = open.get(home);
+      const og = open.get(guest);
+      if (!oh || !og || oh.count !== 1 || og.count !== 1) continue;
+      // Tore müssen gegenlaufen konsistent sein (Heim gf = Gast ga und umgekehrt)
+      if (oh.gf !== og.ga || og.gf !== oh.ga || oh.gf < 0 || og.gf < 0) continue;
+      let outcome: 'home' | 'guest' | 'draw' | null = null;
+      if (oh.w === 1 && og.l === 1) outcome = 'home';
+      else if (og.w === 1 && oh.l === 1) outcome = 'guest';
+      else if (oh.d === 1 && og.d === 1) outcome = 'draw';
+      if (!outcome) continue;
+      g.reconstructed = outcome;
+      g.goalsHome = oh.gf;
+      g.goalsGuest = og.gf;
+      // Halbzeitstand ist bei einer Wertung nicht erfasst
+      g.htHome = null;
+      g.htGuest = null;
+      open.set(home, { count: 0, gf: 0, ga: 0, w: 0, d: 0, l: 0 });
+      open.set(guest, { count: 0, gf: 0, ga: 0, w: 0, d: 0, l: 0 });
+      progress = true;
+      break;
+    }
+  }
+  return games;
 }
 
 /** Tabellenstand, gerechnet aus den Spielen bis einschließlich `untilDate`. */
@@ -420,7 +518,7 @@ function seasonFromRound(round: string | null) {
 }
 
 function buildProfile(team: RawTeam): TeamProfile {
-  const league = snapshot.leagues[team.leagueId] ?? {
+  const leagueBase = snapshot.leagues[team.leagueId] ?? {
     id: team.leagueId,
     name: team.leagueName,
     shortName: null,
@@ -430,6 +528,8 @@ function buildProfile(team: RawTeam): TeamProfile {
     standings: [],
     games: [],
   };
+  // Ergebnisse fehlender Berichte aus den offiziellen Tabellenwerten rekonstruieren
+  const league: RawLeague = { ...leagueBase, games: reconstructLeague(leagueBase) };
   const resolve = buildNameResolver(league);
   // Kurznamen der Spiele auf die Namen der Tabelle abbilden ("R-N Löwen" -> "Rhein-Neckar Löwen")
   const canonicalNames = new Map<string, string>();
@@ -473,7 +573,7 @@ function buildProfile(team: RawTeam): TeamProfile {
         ga,
         htGf,
         htGa,
-        result: outcome(gf, ga),
+        result: outcomeOfGame(g, side === 'home'),
       };
     });
 
@@ -517,8 +617,9 @@ function buildProfile(team: RawTeam): TeamProfile {
         const otherGoals = (side === 'home' ? g.goalsGuest : g.goalsHome) as number;
         gf += ownGoals;
         ga += otherGoals;
-        if (ownGoals > otherGoals) wins += 1;
-        else if (ownGoals === otherGoals) draws += 1;
+        const res = outcomeOfGame(g, side === 'home');
+        if (res === 'S') wins += 1;
+        else if (res === 'U') draws += 1;
         else losses += 1;
       }
       return { played: games.length, wins, draws, losses, gf, ga, ptsPlus: wins * 2 + draws, ptsMinus: losses * 2 + draws };
@@ -529,10 +630,7 @@ function buildProfile(team: RawTeam): TeamProfile {
       .slice(-5)
       .map((g) => {
         const side = canonical(g.home) === row.team ? 'home' : 'guest';
-        return outcome(
-          (side === 'home' ? g.goalsHome : g.goalsGuest) as number,
-          (side === 'home' ? g.goalsGuest : g.goalsHome) as number
-        );
+        return outcomeOfGame(g, side === 'home');
       });
 
     return {
@@ -602,6 +700,7 @@ function buildProfile(team: RawTeam): TeamProfile {
       }
       const own = (isHome ? g.goalsHome : g.goalsGuest) as number;
       const other = (isHome ? g.goalsGuest : g.goalsHome) as number;
+      const res = outcomeOfGame(g, isHome);
       return {
         id: `past-${g.id}`,
         dateStr: formatDate(g.date, g.weekday),
@@ -615,10 +714,13 @@ function buildProfile(team: RawTeam): TeamProfile {
         status: 'completed' as const,
         highlight: false,
         score: `${g.goalsHome}:${g.goalsGuest}`,
-        htScore: `HZ ${g.htHome}:${g.htGuest}`,
-        resultType: own > other ? ('win' as const) : own === other ? ('draw' as const) : ('loss' as const),
-        report: `${outcome(own, other) === 'S' ? 'Sieg' : outcome(own, other) === 'U' ? 'Remis' : 'Niederlage'} ${own}:${other} ${isHome ? 'zu Hause' : 'auswärts'} gegen ${resolve(isHome ? g.guest : g.home)} (${g.weekday}, ${g.dateShort}) in ${[g.gym, g.gymTown].filter(Boolean).join(', ')}.`,
-        reportUrl: g.reportId ? `https://spo.handball4all.de/misc/sboPublicReports.php?sGID=${g.reportId}` : undefined,
+        htScore: g.htHome !== null && g.htGuest !== null ? `HZ ${g.htHome}:${g.htGuest}` : undefined,
+        resultType: res === 'S' ? ('win' as const) : res === 'U' ? ('draw' as const) : ('loss' as const),
+        report: g.reconstructed
+          ? `${resultWord(res)} ${own}:${other} nach Wertung ${isHome ? 'zu Hause' : 'auswärts'} gegen ${resolve(isHome ? g.guest : g.home)} – Ergebnis aus den offiziellen Tabellendaten rekonstruiert, ein Spielbericht ist nicht hinterlegt.`
+          : `${resultWord(res)} ${own}:${other} ${isHome ? 'zu Hause' : 'auswärts'} gegen ${resolve(isHome ? g.guest : g.home)} (${g.weekday}, ${g.dateShort}) in ${[g.gym, g.gymTown].filter(Boolean).join(', ')}.`,
+        reconstructed: Boolean(g.reconstructed),
+        reportUrl: g.reportId && g.reportId !== '0' ? `https://spo.handball4all.de/misc/sboPublicReports.php?sGID=${g.reportId}` : undefined,
       };
     })
     .sort((a, b) => (b.isoDate ?? '').localeCompare(a.isoDate ?? ''));

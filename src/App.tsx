@@ -3779,6 +3779,11 @@ export default function App() {
                                         ({match.htScore})
                                       </div>
                                     )}
+                                    {match.reconstructed && (
+                                      <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300/60">
+                                        Wertung
+                                      </div>
+                                    )}
                                   </div>
                                 )}
                               </div>
