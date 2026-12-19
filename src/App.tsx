@@ -173,7 +173,7 @@ export default function App() {
 
   // Waehrend der Spiele: Spielstaende JEDE MINUTE abrufen (nur an Spieltagen).
   // 1. Direkt von der offiziellen handball4all-Schnittstelle (CORS *, kein Key noetig),
-  // 2. Fallback: GitHub-Snapshot (Live-Workflow alle 10 Minuten).
+  // 2. Fallback: regelmaessig aktualisierter GitHub-Snapshot (Live-Workflow).
   const pollLiveRef = React.useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     if (!hasGamesToday) return;
@@ -2226,12 +2226,6 @@ export default function App() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                   {todayGames.map((g) => {
                     const status = gameStatus(g, todayIso, new Date(nowTick));
-                    const jsgName = g.isHome ? g.home : g.guest;
-                    const oppName = g.isHome ? g.guest : g.home;
-                    const jsgGoals = g.isHome ? g.goalsHome : g.goalsGuest;
-                    const oppGoals = g.isHome ? g.goalsGuest : g.goalsHome;
-                    const htJsg = g.isHome ? g.htHome : g.htGuest;
-                    const htOpp = g.isHome ? g.htGuest : g.htHome;
                     return (
                       <div
                         key={`${g.teamKey}-${g.id}`}
@@ -2265,15 +2259,29 @@ export default function App() {
                           )}
                         </div>
 
-                        {/* Duell + Spielstand */}
+                        {/* Duell + Spielstand: Heim zuerst, Gast danach, Ergebnis als Heim:Gast */}
                         <div className="mt-4 flex items-end justify-between gap-4">
                           <div className="min-w-0">
-                            <div className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
-                              {jsgName}
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 flex-shrink-0">Heim</span>
+                              <span
+                                className={`text-sm sm:text-base font-extrabold truncate ${
+                                  g.isHome ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white'
+                                }`}
+                              >
+                                {g.home}
+                              </span>
                             </div>
                             <div className="text-[11px] text-slate-400 my-0.5">vs.</div>
-                            <div className="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-300 truncate">
-                              {oppName}
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 flex-shrink-0">Gast</span>
+                              <span
+                                className={`text-sm sm:text-base font-bold truncate ${
+                                  !g.isHome ? 'text-red-600 dark:text-red-400' : 'text-slate-700 dark:text-slate-300'
+                                }`}
+                              >
+                                {g.guest}
+                              </span>
                             </div>
                           </div>
                           {status === 'upcoming' ? (
@@ -2286,9 +2294,9 @@ export default function App() {
                                 status === 'live' ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white'
                               }`}
                             >
-                              {jsgGoals ?? 0}
+                              {g.goalsHome ?? 0}
                               <span className="text-slate-400 mx-1">:</span>
-                              {oppGoals ?? 0}
+                              {g.goalsGuest ?? 0}
                             </div>
                           )}
                         </div>
@@ -2306,10 +2314,10 @@ export default function App() {
                           </div>
                         )}
 
-                        {/* Halbzeitstand */}
+                        {/* Halbzeitstand (Heim:Gast) */}
                         {status !== 'upcoming' && (g.htHome !== null || g.htGuest !== null) && (
                           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-                            Halbzeit: {htJsg ?? 0}:{htOpp ?? 0}
+                            Halbzeit: {g.htHome ?? 0}:{g.htGuest ?? 0}
                           </div>
                         )}
 
@@ -2341,10 +2349,11 @@ export default function App() {
               <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
                 <Info className="w-4 h-4 text-blue-700 dark:text-blue-400 flex-shrink-0 mt-0.5" />
                 <span>
-                  <strong>Woher kommen die Live-Stände?</strong> Während der Spiele fragt diese Seite
-                  jede Minute (alle 60 Sekunden) direkt die offizielle handball4all-Schnittstelle ab –
-                  ohne API-Key, mit aktuellem Stand aus der Halle. Klappt der Direktabruf nicht, greift
-                  ein GitHub-Snapshot als Fallback (dann bis zu 10 Minuten älter). Der Nachrichtenticker
+                  <strong>Aktualisierung:</strong> Diese Seite fragt während der Spiele
+                  <strong> alle 60 Sekunden</strong> direkt die offizielle handball4all-Schnittstelle ab –
+                  ohne API-Key, mit aktuellem Stand aus der Halle. Klappt der Direktabruf einmal nicht,
+                  dient ein regelmäßig aktualisierter GitHub-Snapshot als Rückfallebene; die Anzeige
+                  springt danach automatisch wieder auf den 60-Sekunden-Rhythmus zurück. Der Nachrichtenticker
                   unterhalb des Spielstands meldet Tore, Halbzeit und Spielende automatisch.
                 </span>
               </div>

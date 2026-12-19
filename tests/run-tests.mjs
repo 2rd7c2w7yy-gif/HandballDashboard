@@ -549,8 +549,12 @@ check(
   String(liveFetchCalls) + ' Fetch(es)'
 );
 check('Live: Tab-Titel vorhanden', text().includes('Spiele heute – Live-Ticker'));
-check('Live: Datenquellen-Hinweis vorhanden', text().includes('Woher kommen die Live-Stände'));
-check('Live: Hinweis nennt minuetlichen Direktabruf', text().includes('jede Minute (alle 60 Sekunden)') && text().includes('handball4all-Schnittstelle'));
+check('Live: Aktualisierungs-Hinweis vorhanden', text().includes('Aktualisierung:') && text().includes('handball4all-Schnittstelle'));
+check(
+  'Live: Hinweis nennt 60-Sekunden-Aktualisierung',
+  text().includes('alle 60 Sekunden') && text().includes('handball4all-Schnittstelle') && !/alle 10 Minuten/.test(text()),
+  '60s ohne 10-Minuten-Formulierung'
+);
 if (todayMergedUI.length > 0) {
   check(
     'Live: Spielkarten des Tages sichtbar (alle Mannschaften)',
@@ -562,6 +566,25 @@ if (todayMergedUI.length > 0) {
     todayMergedUI.every((g) => text().includes(g.isHome ? g.guest : g.home) || text().includes(g.time)),
     todayMergedUI.map((g) => g.time).join(', ')
   );
+  const firstTodayUI = todayMergedUI[0];
+  const pillEl = [...document.querySelectorAll('span')].find(
+    (sp) => sp.textContent.trim() === firstTodayUI.teamLabel && (sp.className || '').includes('bg-red-600')
+  );
+  const cardEl = pillEl?.closest('div.rounded-2xl');
+  const cardTextUI = cardEl?.textContent ?? '';
+  check(
+    'Live: Heim-Mannschaft vor Gast-Mannschaft angezeigt',
+    cardTextUI.indexOf(firstTodayUI.home) >= 0 && cardTextUI.indexOf(firstTodayUI.home) < cardTextUI.indexOf(firstTodayUI.guest),
+    `${firstTodayUI.home} vor ${firstTodayUI.guest}`
+  );
+  check('Live: Heim/Gast-Kennzeichnung in der Spielkarte', cardTextUI.includes('Heim') && cardTextUI.includes('Gast'));
+  if (firstTodayUI.goalsHome !== null && firstTodayUI.goalsGuest !== null) {
+    check(
+      'Live: Ergebnis in Heim:Gast-Reihenfolge',
+      new RegExp(`${firstTodayUI.goalsHome}\\s*:\\s*${firstTodayUI.goalsGuest}`).test(cardTextUI),
+      `${firstTodayUI.goalsHome}:${firstTodayUI.goalsGuest}`
+    );
+  }
 } else {
   check('Live: Leerzustand ohne Spiele heute', text().includes('Heute stehen keine Spiele der JSG an'));
 }
