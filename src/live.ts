@@ -83,3 +83,157 @@ export function localDayIso(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+// ------------------------------------------------- Direktabruf handball4all
+
+const H4A_API = 'https://spo.handball4all.de/service/if_g_json.php';
+const ORG_ID = '216';
+
+type ApiGame = Record<string, unknown>;
+
+const gamesOf = (part: unknown): ApiGame[] => {
+  if (!part) return [];
+  if (Array.isArray(part)) return part.flatMap((p) => (p as { games?: ApiGame[] })?.games ?? []);
+  return ((part as { games?: ApiGame[] }).games ?? []);
+};
+
+const str = (value: unknown) => (value ?? '').toString().trim();
+
+/** API-Datum "dd.mm.yy" in ISO "20yy-mm-dd" umwandeln. */
+export function isoDateFromApi(raw: unknown): string | null {
+  const m = /(\d{2})\.(\d{2})\.(\d{2})$/.exec(str(raw));
+  return m ? `20${m[3]}-${m[2]}-${m[1]}` : null;
+}
+
+/**
+ * Spielstand eines handball4all-API-Spiels auf einen Terminkalender-Eintrag
+ * ("Baseline") anwenden. Metadaten (Mannschaft, Halle, Liga) bleiben vom
+ * Snapshot, Spielstand und Live-Flag kommen frisch von der API.
+ * Ausstehende Partien liefern Leerstrings (" ") statt Zahlen.
+ */
+export function applyApiGame(baseline: TodayGame, g: ApiGame): TodayGame {
+  const homeGoals = str(g.gHomeGoals);
+  const guestGoals = str(g.gGuestGoals);
+  const htHome = str(g.gHomeGoals_1);
+  const htGuest = str(g.gGuestGoals_1);
+  const played = homeGoals !== '' && guestGoals !== '';
+  return {
+    ...baseline,
+    time: str(g.gTime) || baseline.time,
+    goalsHome: played ? Number(homeGoals) : null,
+    goalsGuest: played ? Number(guestGoals) : null,
+    htHome: played && htHome !== '' ? Number(htHome) : null,
+    htGuest: played && htGuest !== '' ? Number(htGuest) : null,
+    live: Boolean(g.live),
+  };
+}
+
+/**
+ * Holt die Spielstände des heutigen Tags DIREKT von der öffentlichen
+ * handball4all-Schnittstelle (sendet CORS `access-control-allow-origin: *`,
+ * kein API-Key nötig). Nur Ligen mit Spielen heute werden abgefragt.
+ * Rückgabe null, wenn der Direktabruf fehlschlägt (Aufrufer fällt auf den
+ * GitHub-Snapshot zurück).
+ */
+export async function refreshTodayGames(baseline: TodayGame[], dayIso: string): Promise<TodayGame[] | null> {
+  if (!baseline.length) return baseline;
+  const leagueIds = [...new Set(baseline.map((g) => g.leagueId).filter(Boolean))];
+  if (!leagueIds.length) return null;
+  try {
+    const responses = await Promise.all(
+      leagueIds.map(async (cl) => {
+        const res = await fetch(`${H4A_API}?cmd=ps&og=${ORG_ID}&cl=${cl}&ca=1&t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+    );
+    const byId = new Map(baseline.map((g) => [g.id, g]));
+    for (const json of responses) {
+      const payload = Array.isArray(json) ? json[0] : json;
+      const apiGames = [
+        ...gamesOf((payload as { content?: { actualGames?: unknown } })?.content?.actualGames),
+        ...gamesOf((payload as { content?: { futureGames?: unknown } })?.content?.futureGames),
+      ];
+      for (const g of apiGames) {
+        if (isoDateFromApi(g.gDate) !== dayIso) continue;
+        const base = byId.get(str(g.gID));
+        if (!base) continue;
+        byId.set(base.id, applyApiGame(base, g));
+      }
+    }
+    return [...byId.values()].sort((a, b) => a.time.localeCompare(b.time) || a.teamKey.localeCompare(b.teamKey));
+  } catch {
+    return null;
+  }
+}
+
+// ------------------------------------------------- Nachrichtenticker
+
+export type TickerMessage = {
+  key: string;
+  gameId: string;
+  text: string;
+  ts: number;
+};
+
+const hhmm = (now: Date) => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+};
+
+/**
+ * Nachrichten für den Laufband-Ticker: vergleicht den neuen Spielstand mit
+ * dem vorherigen Stand und leitet daraus Meldungen ab (Anpfiff, Tor,
+ * Halbzeit, Spielende). Ohne Änderung entsteht keine Meldung.
+ */
+export function diffTickerMessages(
+  prev: Record<string, TodayGame> | null,
+  next: TodayGame[],
+  dayIso: string,
+  now: Date
+): TickerMessage[] {
+  const time = hhmm(now);
+  const ts = now.getTime();
+  const messages: Array<{ gameId: string; text: string }> = [];
+
+  for (const g of next) {
+    const p = prev?.[g.id];
+    const status = gameStatus(g, dayIso, now);
+
+    if (!p) {
+      // Erste Sichtung: nur melden, wenn das Spiel schon läuft oder vorbei ist
+      if (status === 'live') {
+        messages.push({ gameId: g.id, text: `${time} Anpfiff! ${g.home} – ${g.guest} läuft` });
+      } else if (status === 'finished') {
+        messages.push({ gameId: g.id, text: `${time} Beendet: ${g.home} ${g.goalsHome}:${g.goalsGuest} ${g.guest}` });
+      }
+      continue;
+    }
+
+    const prevStatus = gameStatus(p, dayIso, now);
+
+    if (prevStatus !== 'live' && status === 'live') {
+      messages.push({ gameId: g.id, text: `${time} Anpfiff! ${g.home} – ${g.guest} ist unterwegs` });
+    }
+
+    const dHome = (g.goalsHome ?? 0) - (p.goalsHome ?? 0);
+    const dGuest = (g.goalsGuest ?? 0) - (p.goalsGuest ?? 0);
+    if (dHome > 0 && dGuest > 0) {
+      messages.push({ gameId: g.id, text: `${time} Doppelschlag! ${g.home} und ${g.guest} treffen – ${g.goalsHome}:${g.goalsGuest}` });
+    } else if (dHome > 0) {
+      messages.push({ gameId: g.id, text: `${time} Tor für ${g.home}! Neuer Stand ${g.goalsHome}:${g.goalsGuest}` });
+    } else if (dGuest > 0) {
+      messages.push({ gameId: g.id, text: `${time} Tor für ${g.guest}! Neuer Stand ${g.goalsHome}:${g.goalsGuest}` });
+    }
+
+    if ((p.htHome === null || p.htGuest === null) && g.htHome !== null && g.htGuest !== null) {
+      messages.push({ gameId: g.id, text: `${time} Halbzeit: ${g.home} ${g.htHome}:${g.htGuest} ${g.guest}` });
+    }
+
+    if (prevStatus !== 'finished' && status === 'finished') {
+      messages.push({ gameId: g.id, text: `${time} Spiel beendet – Endstand ${g.goalsHome}:${g.goalsGuest} (${g.home} – ${g.guest})` });
+    }
+  }
+
+  return messages.map((m, i) => ({ ...m, key: `${m.gameId}-${ts}-${i}`, ts }));
+}

@@ -82,11 +82,14 @@ import { fetchRemoteSnapshot, isStale, loadLocalSnapshot, saveLocalSnapshot, sav
 import {
   STATIC_LIVE,
   fetchRemoteLive,
+  refreshTodayGames,
   mergeTodayGames,
+  diffTickerMessages,
   gameStatus,
   anyGameActive,
   localDayIso,
   type LiveFile,
+  type TickerMessage,
 } from './live';
 import { buildStatusSources, answerQuestion } from './assistant';
 import DisciplineDefenseCard from './DisciplineDefenseCard';
@@ -168,21 +171,63 @@ export default function App() {
     [todayGames, todayIso, nowTick, hasGamesToday]
   );
 
-  // Waehrend der Spiele: Live-Stand jede Minute von GitHub holen (nur an Spieltagen)
+  // Waehrend der Spiele: Spielstaende JEDE MINUTE abrufen (nur an Spieltagen).
+  // 1. Direkt von der offiziellen handball4all-Schnittstelle (CORS *, kein Key noetig),
+  // 2. Fallback: GitHub-Snapshot (Live-Workflow alle 10 Minuten).
+  const pollLiveRef = React.useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     if (!hasGamesToday) return;
     let cancelled = false;
     const poll = async () => {
-      const fresh = await fetchRemoteLive();
-      if (!cancelled && fresh) setLiveFile(fresh);
+      const direct = await refreshTodayGames(baselineToday, todayIso);
+      if (cancelled) return;
+      if (direct) {
+        setLiveFile({ day: todayIso, fetchedAt: new Date().toISOString(), games: direct });
+        return;
+      }
+      const fallback = await fetchRemoteLive();
+      if (!cancelled && fallback) setLiveFile(fallback);
     };
+    pollLiveRef.current = poll;
     poll();
     const timer = setInterval(poll, 60_000);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      pollLiveRef.current = async () => {};
     };
-  }, [hasGamesToday, todayIso]);
+  }, [hasGamesToday, todayIso, baselineToday]);
+
+  // Live-Tab geoeffnet oder Browser-Tab wiedersichtbar: SOFORT aktualisieren
+  useEffect(() => {
+    if (activeTab !== 'live' || !hasGamesToday) return;
+    pollLiveRef.current();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') pollLiveRef.current();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [activeTab, hasGamesToday]);
+
+  // Nachrichtenticker: Aenderungen des Spielstands in Laufband-Meldungen uebersetzen
+  const prevGamesRef = React.useRef<Record<string, TodayGame>>({});
+  const [tickerMessages, setTickerMessages] = useState<Record<string, TickerMessage[]>>({});
+  useEffect(() => {
+    const next: Record<string, TodayGame> = {};
+    for (const g of todayGames) next[g.id] = g;
+    const fresh = diffTickerMessages(prevGamesRef.current, todayGames, todayIso, new Date());
+    prevGamesRef.current = next;
+    if (!fresh.length) return;
+    setTickerMessages((prev) => {
+      const copy = { ...prev };
+      for (const m of fresh) {
+        const list = copy[m.gameId] ?? [];
+        if (list.some((x) => x.text === m.text)) continue;
+        copy[m.gameId] = [...list, m].slice(-8);
+      }
+      return copy;
+    });
+  }, [todayGames, todayIso]);
   const standings = team.standings;
   const matches = team.matches;
   const gameLog = team.gameLog;
@@ -2248,6 +2293,19 @@ export default function App() {
                           )}
                         </div>
 
+                        {/* Nachrichtenticker (Laufband) unterhalb des Spielstands */}
+                        {(tickerMessages[g.id] ?? []).length > 0 && (
+                          <div className="mt-3 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                            <div className="animate-ticker flex w-max py-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                              {[0, 1].map((dup) => (
+                                <span key={dup} className="whitespace-nowrap px-4">
+                                  {(tickerMessages[g.id] ?? []).map((m) => m.text).join('\u00a0\u00a0•\u00a0\u00a0')}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         {/* Halbzeitstand */}
                         {status !== 'upcoming' && (g.htHome !== null || g.htGuest !== null) && (
                           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
@@ -2283,10 +2341,11 @@ export default function App() {
               <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
                 <Info className="w-4 h-4 text-blue-700 dark:text-blue-400 flex-shrink-0 mt-0.5" />
                 <span>
-                  <strong>Woher kommen die Live-Stände?</strong> Ein GitHub-Workflow ruft während des
-                  Spieltags alle 10 Minuten die aktuellen Spielstände von handball4all ab; diese Seite
-                  lädt sie während der Spiele jede Minute direkt aus dem Repository. Spielstände können
-                  daher bis zu 10 Minuten hinter dem Geschehen in der Halle zurückliegen.
+                  <strong>Woher kommen die Live-Stände?</strong> Während der Spiele fragt diese Seite
+                  jede Minute (alle 60 Sekunden) direkt die offizielle handball4all-Schnittstelle ab –
+                  ohne API-Key, mit aktuellem Stand aus der Halle. Klappt der Direktabruf nicht, greift
+                  ein GitHub-Snapshot als Fallback (dann bis zu 10 Minuten älter). Der Nachrichtenticker
+                  unterhalb des Spielstands meldet Tore, Halbzeit und Spielende automatisch.
                 </span>
               </div>
 

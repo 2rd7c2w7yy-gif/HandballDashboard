@@ -119,6 +119,86 @@ check(
 );
 check('Live: localDayIso liefert YYYY-MM-DD', /^\d{4}-\d{2}-\d{2}$/.test(liveMod.localDayIso(new Date())));
 
+// --- Direktabruf handball4all + Nachrichtenticker ---
+const synthBaseForLive = { ...baselineForLive[0], id: '4711', leagueId: '164856' };
+const apiGameForLive = {
+  gID: '4711',
+  gDate: '19.12.26',
+  gTime: '12:00',
+  gHomeTeam: 'HSG Wein-Oberf 2',
+  gGuestTeam: 'JSG Ilves/Ladb',
+  gHomeGoals: '12',
+  gGuestGoals: ' 9 ',
+  gHomeGoals_1: ' ',
+  gGuestGoals_1: ' ',
+  live: true,
+};
+check(
+  'Live: API-Spielstand wird uebernommen (trim + Zahlen + Live-Flag)',
+  (() => {
+    const a = liveMod.applyApiGame(synthBaseForLive, apiGameForLive);
+    return a.goalsHome === 12 && a.goalsGuest === 9 && a.live === true && a.htHome === null && a.htGuest === null;
+  })()
+);
+check(
+  'Live: ausstehende API-Partie (Leerstring-Scores) bleibt ohne Spielstand',
+  (() => {
+    const a = liveMod.applyApiGame(synthBaseForLive, { ...apiGameForLive, gHomeGoals: ' ', gGuestGoals: ' ', live: false });
+    return a.goalsHome === null && a.goalsGuest === null && a.live === false;
+  })()
+);
+check('Live: API-Datum dd.mm.yy wird zu ISO', liveMod.isoDateFromApi('19.12.26') === '2026-12-19' && liveMod.isoDateFromApi('20.09.26') === '2026-09-20' && liveMod.isoDateFromApi('x') === null);
+check(
+  'Live: Metadaten der Baseline bleiben beim API-Abruf erhalten',
+  (() => {
+    const a = liveMod.applyApiGame(synthBaseForLive, apiGameForLive);
+    return a.teamKey === synthBaseForLive.teamKey && a.leagueId === synthBaseForLive.leagueId && a.venue === synthBaseForLive.venue;
+  })()
+);
+const gUpForLive = { ...synthBaseForLive, goalsHome: null, goalsGuest: null, htHome: null, htGuest: null, live: false };
+const gLiveForLive = { ...synthBaseForLive, goalsHome: null, goalsGuest: null, htHome: null, htGuest: null, live: true };
+check(
+  'Live: Ticker meldet Anpfiff bei Spielbeginn',
+  liveMod.diffTickerMessages({}, [gLiveForLive], gameDayForLive, new Date()).some((m) => m.text.includes('Anpfiff'))
+);
+const gGoalForLive = { ...gLiveForLive, goalsHome: 1, goalsGuest: 0 };
+check(
+  'Live: Ticker meldet Tor fuer die uebernehmende Seite',
+  liveMod
+    .diffTickerMessages({ [gLiveForLive.id]: gLiveForLive }, [gGoalForLive], gameDayForLive, new Date())
+    .some((m) => m.text.includes(`Tor für ${gGoalForLive.home}`))
+);
+check(
+  'Live: Ticker schweigt, wenn sich nichts aendert',
+  liveMod.diffTickerMessages({ [gGoalForLive.id]: gGoalForLive }, [{ ...gGoalForLive }], gameDayForLive, new Date()).length === 0
+);
+const gHTForLive = { ...gGoalForLive, htHome: 1, htGuest: 0 };
+check(
+  'Live: Ticker meldet Halbzeitstand',
+  liveMod
+    .diffTickerMessages({ [gGoalForLive.id]: gGoalForLive }, [gHTForLive], gameDayForLive, new Date())
+    .some((m) => m.text.includes('Halbzeit'))
+);
+const gFinForLive = { ...synthBaseForLive, time: '10:00', goalsHome: 20, goalsGuest: 15, live: false };
+check(
+  'Live: Ticker meldet Spielende mit Endstand',
+  liveMod
+    .diffTickerMessages(
+      { [gFinForLive.id]: { ...gFinForLive, live: true } },
+      [gFinForLive],
+      gameDayForLive,
+      finishedNowForLive
+    )
+    .some((m) => m.text.includes('Spiel beendet') && m.text.includes('20:15'))
+);
+check(
+  'Live: Ticker-Meldungen tragen gameId und Zeitstempel',
+  (() => {
+    const msgs = liveMod.diffTickerMessages({}, [gLiveForLive], gameDayForLive, new Date());
+    return msgs.every((m) => m.gameId === gLiveForLive.id && typeof m.ts === 'number' && m.key && /\d{2}:\d{2} /.test(m.text));
+  })()
+);
+
 const WB = teamData.buildTeamProfile('wB');
 const WB_ROW = WB.standings.find((t) => t.isJsg);
 const WB_SQUAD = WB.squad;
@@ -454,9 +534,23 @@ check(
   todayMergedUI.length > 0 ? text().includes('Zum Live-Ticker') : !text().includes('Zum Live-Ticker'),
   `${todayMergedUI.length} Spiel(e) heute (${todayIsoUI})`
 );
+let liveFetchCalls = 0;
+const origTestFetch = globalThis.fetch;
+globalThis.fetch = () => {
+  liveFetchCalls++;
+  throw new Error('Netzwerkzugriff ist im Test nicht erlaubt');
+};
 await click('Heute Live');
+await act(async () => { await sleep(60); });
+globalThis.fetch = origTestFetch;
+check(
+  'Live: Tab-Aufruf loest sofortige Aktualisierung aus (an Spieltagen)',
+  todayMergedUI.length > 0 ? liveFetchCalls >= 1 : liveFetchCalls === 0,
+  String(liveFetchCalls) + ' Fetch(es)'
+);
 check('Live: Tab-Titel vorhanden', text().includes('Spiele heute – Live-Ticker'));
 check('Live: Datenquellen-Hinweis vorhanden', text().includes('Woher kommen die Live-Stände'));
+check('Live: Hinweis nennt minuetlichen Direktabruf', text().includes('jede Minute (alle 60 Sekunden)') && text().includes('handball4all-Schnittstelle'));
 if (todayMergedUI.length > 0) {
   check(
     'Live: Spielkarten des Tages sichtbar (alle Mannschaften)',

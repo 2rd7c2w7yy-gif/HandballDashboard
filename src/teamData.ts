@@ -723,6 +723,7 @@ export type TodayGame = {
   id: string;
   teamKey: string;
   teamLabel: string;
+  leagueId: string;
   league: string;
   home: string;
   guest: string;
@@ -751,6 +752,7 @@ export function buildTodayGames(dayIso: string): TodayGame[] {
         id: g.id || `${team.key}-${g.home}-${g.guest}`,
         teamKey: team.key,
         teamLabel: team.name,
+        leagueId: team.leagueId,
         league: league.shortName ?? league.name ?? team.leagueName ?? '',
         home: g.home,
         guest: g.guest,
