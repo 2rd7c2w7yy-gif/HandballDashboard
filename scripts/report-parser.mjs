@@ -6,13 +6,8 @@ import { PDFParse } from 'pdf-parse';
 
 export const REPORT_API = 'https://spo.handball4all.de/misc/sboPublicReports.php?sGID=';
 
-/**
- * API-Key für spo.handball4all.de (HTTP Basic Auth, realm "API Access").
- * Lokal: Umgebungsvariable HANDBALL4ALL_API_KEY=<base64(user:pass)>.
- * In GitHub Actions: Secret HANDBALL4ALL_API_KEY. Leer = ohne Auth (Fallback auf Snapshot).
- */
-export const API_KEY = process.env.HANDBALL4ALL_API_KEY ?? '';
-export const authHeaders = () => (API_KEY ? { Authorization: `Basic ${API_KEY}` } : {});
+/** API-Key/Auth ausgelagert nach scripts/h4a-auth.mjs (abhaengigkeitsfrei). */
+export { API_KEY, authHeaders } from './h4a-auth.mjs';
 
 const STAT_TOKEN = /^(\d{1,3}|\d{1,2}:\d{2}|\d+\/\d+)$/;
 
