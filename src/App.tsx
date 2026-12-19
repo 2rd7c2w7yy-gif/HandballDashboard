@@ -75,8 +75,19 @@ import {
   formatFetchedAt,
   SNAPSHOT_INFO,
   applyLiveSnapshot,
+  buildTodayGames,
+  type TodayGame,
 } from './teamData';
 import { fetchRemoteSnapshot, isStale, loadLocalSnapshot, saveLocalSnapshot, saveLastRefresh, refreshCooldownRemaining } from './liveSync';
+import {
+  STATIC_LIVE,
+  fetchRemoteLive,
+  mergeTodayGames,
+  gameStatus,
+  anyGameActive,
+  localDayIso,
+  type LiveFile,
+} from './live';
 import { buildStatusSources, answerQuestion } from './assistant';
 import DisciplineDefenseCard from './DisciplineDefenseCard';
 
@@ -132,6 +143,46 @@ export default function App() {
   const team = useMemo(() => buildTeamProfile(teamKey), [teamKey, dataVersion]);
   const homeMatchday = useMemo(() => buildHomeMatchday(), []);
   const upcomingHomeGames = useMemo(() => buildUpcomingHomeGames(), []);
+
+  // Live-Ticker: Spiele des heutigen Tages (alle JSG-Mannschaften)
+  const [liveFile, setLiveFile] = useState<LiveFile>(STATIC_LIVE);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const todayIso = useMemo(() => localDayIso(new Date(nowTick)), [nowTick]);
+  const baselineToday = useMemo(
+    () => buildTodayGames(todayIso),
+    // dataVersion: nach einem Snapshot-Refresh neu rechnen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todayIso, dataVersion]
+  );
+  const todayGames = useMemo<TodayGame[]>(
+    () => mergeTodayGames(baselineToday, liveFile, todayIso),
+    [baselineToday, liveFile, todayIso]
+  );
+  const hasGamesToday = baselineToday.length > 0;
+  const liveNow = useMemo(
+    () => hasGamesToday && anyGameActive(todayGames, todayIso, new Date(nowTick)),
+    [todayGames, todayIso, nowTick, hasGamesToday]
+  );
+
+  // Waehrend der Spiele: Live-Stand jede Minute von GitHub holen (nur an Spieltagen)
+  useEffect(() => {
+    if (!hasGamesToday) return;
+    let cancelled = false;
+    const poll = async () => {
+      const fresh = await fetchRemoteLive();
+      if (!cancelled && fresh) setLiveFile(fresh);
+    };
+    poll();
+    const timer = setInterval(poll, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [hasGamesToday, todayIso]);
   const standings = team.standings;
   const matches = team.matches;
   const gameLog = team.gameLog;
@@ -900,6 +951,7 @@ export default function App() {
 
   const navItems = [
     { id: 'overview', label: 'Übersicht', icon: Activity },
+    { id: 'live', label: 'Heute Live', icon: Zap },
     ...(team.hasTable
       ? [
           { id: 'analytics', label: 'Statistiken & Analyse', icon: BarChart3 },
@@ -1233,6 +1285,39 @@ export default function App() {
           {/* ========================================== */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
+
+              {/* Prominenter Live-Hinweis: heute spielen JSG-Mannschaften */}
+              {todayGames.length > 0 && (
+                <button
+                  onClick={() => setActiveTab('live')}
+                  className="w-full text-left rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white shadow-lg transition cursor-pointer"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <span className="relative flex h-3.5 w-3.5 flex-shrink-0">
+                        {liveNow && (
+                          <span className="absolute inline-flex h-full w-full rounded-full bg-white opacity-60 animate-ping" />
+                        )}
+                        <span className={`relative inline-flex h-3.5 w-3.5 rounded-full ${liveNow ? 'bg-white' : 'bg-red-200'}`} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-base sm:text-lg font-extrabold leading-tight">
+                          {liveNow ? 'Jetzt live dabei!' : 'Heute ist Spieltag der JSG'}
+                        </div>
+                        <div className="text-xs sm:text-sm text-red-100 truncate">
+                          {todayGames
+                            .map((g) => `${g.teamLabel} ${g.time ? '· ' + g.time + ' Uhr' : ''} – ${g.isHome ? g.guest : g.home}`)
+                            .join('  |  ')}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 self-start sm:self-center px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold whitespace-nowrap transition">
+                      <Zap className="w-4 h-4" />
+                      Zum Live-Ticker
+                    </span>
+                  </div>
+                </button>
+              )}
 
               {/* Snapshot-Hinweis: Datenstand und Aktualisierungs-Workflow */}
               <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
@@ -2039,6 +2124,167 @@ export default function App() {
           {/* ============================================================== */}
           {/* TAB 2: STATISTIKEN & ANALYSE (DEEP HANDBALL ANALYTICS)         */}
           {/* ============================================================== */}
+          {/* ========================================== */}
+          {/* TAB 2: HEUTE LIVE (LIVE-TICKER)            */}
+          {/* ========================================== */}
+          {activeTab === 'live' && (
+            <div className="space-y-6">
+
+              {/* Kopf-Karte: Erklaerung + Datenstand */}
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+                  <div>
+                    <h2 className="text-xl font-extrabold flex items-center gap-2">
+                      <Zap className="w-6 h-6 text-red-600" />
+                      Spiele heute – Live-Ticker
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
+                      Alle JSG-Spiele des heutigen Tages über alle Mannschaften. Während der Spiele prüft
+                      diese Seite jede Minute, ob ein neuer Spielstand vorliegt.
+                    </p>
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 sm:text-right whitespace-nowrap">
+                    {liveFile.day === todayIso && liveFile.fetchedAt
+                      ? `Live-Datenstand: ${formatFetchedAt(liveFile.fetchedAt)}`
+                      : 'Termine aus dem lokalen Snapshot'}
+                  </div>
+                </div>
+              </div>
+
+              {todayGames.length === 0 ? (
+                /* Kein Spieltag heute */
+                <div className="bg-white dark:bg-slate-900 rounded-2xl p-8 sm:p-12 border border-slate-200 dark:border-slate-800 shadow-sm text-center">
+                  <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto">
+                    <Calendar className="w-7 h-7 text-slate-400" />
+                  </div>
+                  <h3 className="mt-4 text-lg font-extrabold">Heute stehen keine Spiele der JSG an</h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 max-w-md mx-auto">
+                    An Spieltagen erscheinen hier alle Partien aller JSG-Mannschaften mit Live-Spielständen.
+                  </p>
+                  <button
+                    onClick={() => setActiveTab('schedule')}
+                    className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    <Calendar className="w-4 h-4" />
+                    Zum Spielplan der aktiven Mannschaft
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  {todayGames.map((g) => {
+                    const status = gameStatus(g, todayIso, new Date(nowTick));
+                    const jsgName = g.isHome ? g.home : g.guest;
+                    const oppName = g.isHome ? g.guest : g.home;
+                    const jsgGoals = g.isHome ? g.goalsHome : g.goalsGuest;
+                    const oppGoals = g.isHome ? g.goalsGuest : g.goalsHome;
+                    const htJsg = g.isHome ? g.htHome : g.htGuest;
+                    const htOpp = g.isHome ? g.htGuest : g.htHome;
+                    return (
+                      <div
+                        key={`${g.teamKey}-${g.id}`}
+                        className={`bg-white dark:bg-slate-900 rounded-2xl p-5 border shadow-sm ${
+                          status === 'live'
+                            ? 'border-red-500/70 dark:border-red-500/50 ring-2 ring-red-500/20'
+                            : 'border-slate-200 dark:border-slate-800'
+                        }`}
+                      >
+                        {/* Kopfzeile: Mannschaft + Status */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase bg-red-600 text-white whitespace-nowrap">
+                              {g.teamLabel}
+                            </span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{g.league}</span>
+                          </div>
+                          {status === 'live' ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-black uppercase animate-pulse whitespace-nowrap">
+                              <span className="w-1.5 h-1.5 bg-white rounded-full" />
+                              Live
+                            </span>
+                          ) : status === 'finished' ? (
+                            <span className="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold uppercase whitespace-nowrap">
+                              Beendet
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-900 dark:text-blue-200 text-[11px] font-bold whitespace-nowrap">
+                              {g.time ? `Heute · ${g.time} Uhr` : 'Heute'}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Duell + Spielstand */}
+                        <div className="mt-4 flex items-end justify-between gap-4">
+                          <div className="min-w-0">
+                            <div className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
+                              {jsgName}
+                            </div>
+                            <div className="text-[11px] text-slate-400 my-0.5">vs.</div>
+                            <div className="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-300 truncate">
+                              {oppName}
+                            </div>
+                          </div>
+                          {status === 'upcoming' ? (
+                            <div className="text-2xl sm:text-3xl font-black text-slate-300 dark:text-slate-600 tabular-nums flex-shrink-0">
+                              – : –
+                            </div>
+                          ) : (
+                            <div
+                              className={`text-3xl sm:text-4xl font-black tabular-nums flex-shrink-0 ${
+                                status === 'live' ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white'
+                              }`}
+                            >
+                              {jsgGoals ?? 0}
+                              <span className="text-slate-400 mx-1">:</span>
+                              {oppGoals ?? 0}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Halbzeitstand */}
+                        {status !== 'upcoming' && (g.htHome !== null || g.htGuest !== null) && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+                            Halbzeit: {htJsg ?? 0}:{htOpp ?? 0}
+                          </div>
+                        )}
+
+                        {/* Fusszeile: Halle + Anfahrt */}
+                        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="truncate">
+                            <MapPin className="w-3.5 h-3.5 inline-block mr-1 -mt-0.5" />
+                            {g.venue || 'Halle offen'}
+                          </span>
+                          {g.venue && (
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(g.venue)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-300 hover:underline font-semibold flex-shrink-0"
+                            >
+                              <Navigation className="w-3.5 h-3.5" />
+                              Anfahrt
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Datenquelle-Hinweis */}
+              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                <Info className="w-4 h-4 text-blue-700 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                <span>
+                  <strong>Woher kommen die Live-Stände?</strong> Ein GitHub-Workflow ruft während des
+                  Spieltags alle 10 Minuten die aktuellen Spielstände von handball4all ab; diese Seite
+                  lädt sie während der Spiele jede Minute direkt aus dem Repository. Spielstände können
+                  daher bis zu 10 Minuten hinter dem Geschehen in der Halle zurückliegen.
+                </span>
+              </div>
+
+            </div>
+          )}
+
           {activeTab === 'analytics' && (
             <div className="space-y-6">
 

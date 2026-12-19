@@ -383,7 +383,7 @@ function formatDate(iso: string | null, weekday: string) {
   return `${day}, ${d}.${m}.${y}`;
 }
 
-function isoDateTime(iso: string | null, time: string) {
+export function isoDateTime(iso: string | null, time: string) {
   if (!iso || !time) return null;
   // Hallenrunde läuft über die Zeitumstellung: grobe Zeitzonenwahl nach Monat.
   const month = Number(iso.slice(5, 7));
@@ -715,6 +715,57 @@ export function buildHomeMatchday(): HomeMatchday | null {
     .map(({ date, weekday, ...rest }) => rest)
     .sort((a, b) => a.time.localeCompare(b.time));
   return { date: first.date, dateStr: formatDate(first.date, first.weekday), games };
+}
+
+// ------------------------------------------------------------- Spiele heute
+
+export type TodayGame = {
+  id: string;
+  teamKey: string;
+  teamLabel: string;
+  league: string;
+  home: string;
+  guest: string;
+  isHome: boolean;
+  time: string;
+  venue: string;
+  goalsHome: number | null;
+  goalsGuest: number | null;
+  htHome: number | null;
+  htGuest: number | null;
+  live: boolean;
+};
+
+/** Alle eigenen Spiele aller JSG-Mannschaften am Datum `dayIso` (YYYY-MM-DD). */
+export function buildTodayGames(dayIso: string): TodayGame[] {
+  const entries: TodayGame[] = [];
+  for (const team of TEAM_LIST) {
+    const league = snapshot.leagues[team.leagueId];
+    if (!league?.games?.length) continue;
+    const jsgSide = findJsgSide(league, team);
+    if (!jsgSide) continue;
+    for (const g of league.games) {
+      if (g.date !== dayIso) continue;
+      if (g.home !== jsgSide && g.guest !== jsgSide) continue;
+      entries.push({
+        id: g.id || `${team.key}-${g.home}-${g.guest}`,
+        teamKey: team.key,
+        teamLabel: team.name,
+        league: league.shortName ?? league.name ?? team.leagueName ?? '',
+        home: g.home,
+        guest: g.guest,
+        isHome: g.home === jsgSide,
+        time: g.time,
+        venue: [g.gym, g.gymTown].filter(Boolean).join(', '),
+        goalsHome: g.goalsHome,
+        goalsGuest: g.goalsGuest,
+        htHome: g.htHome,
+        htGuest: g.htGuest,
+        live: g.live,
+      });
+    }
+  }
+  return entries.sort((a, b) => a.time.localeCompare(b.time) || a.teamKey.localeCompare(b.teamKey));
 }
 
 /** Nur für Tests: direkter Zugriff auf den aktiven Snapshot. */

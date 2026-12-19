@@ -64,6 +64,61 @@ const { powerIndexTimeline, buildStatusReport, buildStatusSources, answerQuestio
 const { SEASON_GAME_LOG } = data;
 const teamData = await import(await bundle('src/teamData.ts', 'teamdata.mjs'));
 const liveSync = await import(await bundle('src/liveSync.ts', 'livesync.mjs'));
+const liveMod = await import(await bundle('src/live.ts', 'livemod.mjs'));
+
+// --- Live-Ticker Logik (datengetrieben aus dem Snapshot) ---
+const snapForLive = teamData.currentSnapshot();
+const wbLeagueForLive = snapForLive.leagues[snapForLive.teams.find((t) => t.key === 'wB').leagueId];
+const wbSideForLive = [...new Set(wbLeagueForLive.games.flatMap((g) => [g.home, g.guest]))].find((n) => /ilves|ladb/i.test(n));
+const wbGameForLive = wbLeagueForLive.games.find((g) => g.home === wbSideForLive || g.guest === wbSideForLive);
+const gameDayForLive = wbGameForLive.date;
+const baselineForLive = teamData.buildTodayGames(gameDayForLive);
+check(
+  'Live: buildTodayGames findet wB-Spiel des Tages',
+  baselineForLive.some((g) => g.teamKey === 'wB' && g.home === wbGameForLive.home && g.guest === wbGameForLive.guest),
+  gameDayForLive
+);
+check(
+  'Live: Spiele-heute-Eintraege sind vollstaendig (Uhrzeit, Halle, ID, Label)',
+  baselineForLive.every((g) => /^\d{1,2}:\d{2}$/.test(g.time) && typeof g.isHome === 'boolean' && g.id && g.teamLabel && g.league),
+  String(baselineForLive.length) + ' Spiel(e)'
+);
+const beforeGoalsForLive = baselineForLive[0].goalsHome;
+const overlayGameForLive = { ...baselineForLive[0], goalsHome: 12, goalsGuest: 9, live: true };
+const mergedForLive = liveMod.mergeTodayGames(baselineForLive, { day: gameDayForLive, fetchedAt: '2026-12-19T12:00:00.000Z', games: [overlayGameForLive] }, gameDayForLive);
+check(
+  'Live: Merge uebernimmt Spielstand und Live-Flag',
+  (() => {
+    const m = mergedForLive.find((g) => g.id === overlayGameForLive.id);
+    return m && m.goalsHome === 12 && m.goalsGuest === 9 && m.live === true;
+  })()
+);
+check('Live: Baseline bleibt durch Merge unveraendert', baselineForLive[0].goalsHome === beforeGoalsForLive && baselineForLive[0].live === false);
+check(
+  'Live: Merge ignoriert Live-Stand eines anderen Tages',
+  (() => {
+    const m = liveMod.mergeTodayGames(baselineForLive, { day: '1999-01-01', fetchedAt: '', games: [overlayGameForLive] }, gameDayForLive);
+    return m.find((g) => g.id === overlayGameForLive.id)?.goalsHome === beforeGoalsForLive;
+  })()
+);
+check(
+  'Live: Status upcoming ohne Spielstand',
+  liveMod.gameStatus({ ...overlayGameForLive, goalsHome: null, goalsGuest: null, live: false }, gameDayForLive, new Date()) === 'upcoming'
+);
+check('Live: Status live bei laufendem Spiel', liveMod.gameStatus(overlayGameForLive, gameDayForLive, new Date()) === 'live');
+const finishedStartForLive = new Date(teamData.isoDateTime(gameDayForLive, '10:00')).getTime();
+const finishedNowForLive = new Date(finishedStartForLive + 3 * 60 * 60 * 1000);
+check(
+  'Live: Status beendet nach Ablauf des Spiel Fensters',
+  liveMod.gameStatus({ ...overlayGameForLive, time: '10:00', live: false }, gameDayForLive, finishedNowForLive) === 'finished'
+);
+check('Live: anyGameActive erkennt laufendes Spiel', liveMod.anyGameActive([overlayGameForLive], gameDayForLive, new Date()) === true);
+check(
+  'Live: anyGameActive false ohne laufendes Spiel',
+  liveMod.anyGameActive([{ ...overlayGameForLive, goalsHome: null, goalsGuest: null, live: false }], gameDayForLive, new Date()) === false
+);
+check('Live: localDayIso liefert YYYY-MM-DD', /^\d{4}-\d{2}-\d{2}$/.test(liveMod.localDayIso(new Date())));
+
 const WB = teamData.buildTeamProfile('wB');
 const WB_ROW = WB.standings.find((t) => t.isJsg);
 const WB_SQUAD = WB.squad;
@@ -387,6 +442,35 @@ check(
   'Übersicht: Snapshot-Zeitstempel sichtbar',
   /Daten: handball4all-Snapshot vom \d{2}\.\d{2}\.\d{4}/.test(text())
 );
+
+// A2) Heute Live (Live-Ticker)
+const todayIsoUI = liveMod.localDayIso(new Date());
+const todayBaselineUI = teamData.buildTodayGames(todayIsoUI);
+const todayMergedUI = liveMod.mergeTodayGames(todayBaselineUI, liveMod.STATIC_LIVE, todayIsoUI);
+check('Live: Tab Heute Live vorhanden', !!buttonByText('Heute Live'));
+check(
+  'Live: Startseiten-Hinweis nur an Spieltagen',
+  todayMergedUI.length > 0 ? text().includes('Zum Live-Ticker') : !text().includes('Zum Live-Ticker'),
+  `${todayMergedUI.length} Spiel(e) heute (${todayIsoUI})`
+);
+await click('Heute Live');
+check('Live: Tab-Titel vorhanden', text().includes('Spiele heute – Live-Ticker'));
+check('Live: Datenquellen-Hinweis vorhanden', text().includes('Woher kommen die Live-Stände'));
+if (todayMergedUI.length > 0) {
+  check(
+    'Live: Spielkarten des Tages sichtbar (alle Mannschaften)',
+    todayMergedUI.every((g) => text().includes(g.teamLabel)),
+    todayMergedUI.map((g) => g.teamLabel).join(', ')
+  );
+  check(
+    'Live: Gegner/Uhrzeit der heutigen Spiele sichtbar',
+    todayMergedUI.every((g) => text().includes(g.isHome ? g.guest : g.home) || text().includes(g.time)),
+    todayMergedUI.map((g) => g.time).join(', ')
+  );
+} else {
+  check('Live: Leerzustand ohne Spiele heute', text().includes('Heute stehen keine Spiele der JSG an'));
+}
+await click('Übersicht');
 
 // B) Tabelle & Liga
 await click('Tabelle & Liga');

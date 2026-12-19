@@ -1,0 +1,38 @@
+{
+  "day": "2026-12-19",
+  "fetchedAt": "2026-12-19T08:18:25.280Z",
+  "games": [
+    {
+      "id": "9542596",
+      "teamKey": "wA",
+      "teamLabel": "wA-Jugend",
+      "league": "wA-BL-RN",
+      "home": "HSG Wein-Oberf 2",
+      "guest": "JSG Ilves/Ladb",
+      "isHome": false,
+      "time": "12:00",
+      "venue": "TSG Halle am Hallenbad, Weinheim",
+      "goalsHome": null,
+      "goalsGuest": null,
+      "htHome": null,
+      "htGuest": null,
+      "live": false
+    },
+    {
+      "id": "9528661",
+      "teamKey": "d1",
+      "teamLabel": "Damen 1",
+      "league": "F-BOL-RN",
+      "home": "Wilhelm/Neckar",
+      "guest": "SG Ilves/Laden",
+      "isHome": false,
+      "time": "17:45",
+      "venue": "Odenwaldhalle, Wilhelmsfeld",
+      "goalsHome": null,
+      "goalsGuest": null,
+      "htHome": null,
+      "htGuest": null,
+      "live": false
+    }
+  ]
+}
