@@ -5,6 +5,7 @@ on:
     paths: [".github/workflows/apply-live.yml"]
 permissions:
   contents: write
+  workflows: write
 jobs:
   apply:
     runs-on: ubuntu-latest
