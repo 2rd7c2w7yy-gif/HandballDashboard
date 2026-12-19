@@ -1,6 +1,6 @@
 {
   "day": "2026-12-19",
-  "fetchedAt": "2026-12-19T17:49:22.806Z",
+  "fetchedAt": "2026-12-19T18:13:21.369Z",
   "games": [
     {
       "id": "9542596",
@@ -29,8 +29,8 @@
       "isHome": false,
       "time": "17:45",
       "venue": "Odenwaldhalle, Wilhelmsfeld",
-      "goalsHome": 17,
-      "goalsGuest": 14,
+      "goalsHome": 22,
+      "goalsGuest": 25,
       "htHome": null,
       "htGuest": null,
       "live": true,
