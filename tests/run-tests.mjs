@@ -119,6 +119,34 @@ check(
 );
 check('Live: localDayIso liefert YYYY-MM-DD', /^\d{4}-\d{2}-\d{2}$/.test(liveMod.localDayIso(new Date())));
 
+// --- Veraltete Termine ohne Ergebnis (wA: 05.12.2026 ohne Bericht) ---
+const WA_P = teamData.buildTeamProfile('wA');
+const WA_UPCOMING = WA_P.matches.filter((m) => m.status === 'upcoming');
+const SNAP_DAY_TEST = String(teamData.currentSnapshot().fetchedAt).slice(0, 10);
+check(
+  'Spiele: kommende Termine der wA liegen alle am/ab Snapshot-Tag',
+  WA_UPCOMING.every((m) => !m.isoDate || m.isoDate.slice(0, 10) >= SNAP_DAY_TEST),
+  WA_UPCOMING.map((m) => m.dateStr).join(' | ')
+);
+const WA_STALE = WA_P.matches.find((m) => m.status === 'completed' && m.score === '–:–');
+check(
+  'Spiele: vergangener Termin ohne Ergebnis ist abgeschlossen (neutral, –:–)',
+  !!WA_STALE && !WA_STALE.resultType && (WA_STALE.report ?? '').includes('nicht erfasst'),
+  WA_STALE ? WA_STALE.dateStr + ' ' + (WA_STALE.report ?? '').slice(0, 40) : 'fehlt'
+);
+const waLeagueForNext = snapForLive.leagues[WA_P.leagueId];
+const waSideForNext = [...new Set(waLeagueForNext.games.flatMap((g) => [g.home, g.guest]))].find((n) => /ilves|ladb/i.test(n));
+const waExpectedNext = waLeagueForNext.games
+  .filter((g) => (g.home === waSideForNext || g.guest === waSideForNext) && g.reportId === '0' && g.date && g.date >= SNAP_DAY_TEST)
+  .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))[0];
+const WA_NEXT_DATE_DE = waExpectedNext ? waExpectedNext.date.split('-').reverse().join('.') : '';
+const waNextCard = WA_UPCOMING.find((m) => m.highlight) ?? WA_UPCOMING[0];
+check(
+  'Spiele: hervorgehobenes naechstes Spiel der wA ist der frueheste echte Termin',
+  !!waExpectedNext && !!waNextCard && waNextCard.dateStr.includes(WA_NEXT_DATE_DE),
+  waNextCard ? waNextCard.dateStr : 'kein Termin'
+);
+
 // --- Direktabruf handball4all + Nachrichtenticker ---
 const synthBaseForLive = { ...baselineForLive[0], id: '4711', leagueId: '164856' };
 const apiGameForLive = {
@@ -782,6 +810,13 @@ const teamSelect = document.querySelector('#team-select');
 
 await setSelect(teamSelect, 'wA');
 check('Wechsel wA: Kategorie im Header', text().includes('Weibliche A-Jugend (wA)'), text().slice(0, 90));
+await click('Übersicht');
+check(
+  'Wechsel wA: Startbildschirm zeigt den echten naechsten Termin (nicht den veralteten 05.12.)',
+  !!waExpectedNext && text().includes(WA_NEXT_DATE_DE),
+  'erwartet: ' + WA_NEXT_DATE_DE
+);
+await click('Tabelle & Liga');
 check('Wechsel wA: Liga genannt', text().includes('weibliche A-Jugend Bezirksliga'));
 await click('Tabelle & Liga');
 check('Wechsel wA: Tabelle mit 6 Teams', document.querySelectorAll('table tbody tr').length === 6, String(document.querySelectorAll('table tbody tr').length));

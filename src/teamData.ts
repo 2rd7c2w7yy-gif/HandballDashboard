@@ -290,6 +290,14 @@ const isPlayed = (g: RawGame) =>
   !!g.date &&
   g.date <= SNAPSHOT_DAY;
 
+/**
+ * Vergangenes Spiel, dessen Ergebnis vom Verband (noch) nicht erfasst wurde
+ * (Platzhalter 0:0 ohne Spielbericht). Solche Partien duessen nicht als
+ * "anstehend" gelten – sonst verdraengen sie den echten naechsten Termin
+ * vom Startbildschirm (z. B. wA am 05.12.2026 ohne Ergebnis-Eintrag).
+ */
+const isPastWithoutResult = (g: RawGame) => !isPlayed(g) && !!g.date && g.date < SNAPSHOT_DAY;
+
 const outcome = (own: number, other: number): 'S' | 'U' | 'N' => (own > other ? 'S' : own === other ? 'U' : 'N');
 
 const points = (g: RawGame, side: 'home' | 'guest') => {
@@ -549,7 +557,7 @@ function buildProfile(team: RawTeam): TeamProfile {
 
   // Termine & Ergebnisse als Karten
   const upcoming: MatchCard[] = ownGames
-    .filter((g) => !isPlayed(g))
+    .filter((g) => !isPlayed(g) && !isPastWithoutResult(g))
     .map((g) => {
       const isHome = g.home === jsgSide;
       return {
@@ -571,9 +579,27 @@ function buildProfile(team: RawTeam): TeamProfile {
   if (upcoming.length) upcoming[0].highlight = true;
 
   const completed: MatchCard[] = ownGames
-    .filter((g) => isPlayed(g))
+    .filter((g) => isPlayed(g) || isPastWithoutResult(g))
     .map((g) => {
       const isHome = g.home === jsgSide;
+      // Vergangenes Spiel ohne erfasstes Ergebnis: neutral ausweisen
+      if (!isPlayed(g)) {
+        return {
+          id: `past-${g.id}`,
+          dateStr: formatDate(g.date, g.weekday),
+          timeStr: `${g.time} Uhr`,
+          isoDate: isoDateTime(g.date, g.time),
+          homeTeam: isHome ? jsgFull : resolve(g.home),
+          awayTeam: isHome ? resolve(g.guest) : jsgFull,
+          isHome,
+          venue: [g.gym, g.gymTown].filter(Boolean).join(', '),
+          mapsQuery: mapsQuery(g.gym, g.gymTown),
+          status: 'completed' as const,
+          highlight: false,
+          score: '–:–',
+          report: `Der Spieltag liegt zurück, ein Ergebnis wurde vom Verband bisher nicht erfasst.`,
+        };
+      }
       const own = (isHome ? g.goalsHome : g.goalsGuest) as number;
       const other = (isHome ? g.goalsGuest : g.goalsHome) as number;
       return {
