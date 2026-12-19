@@ -7,6 +7,10 @@ name: Live-Ticker Update
 on:
   schedule:
     - cron: '*/10 * * * *'
+  # Aenderungen an dieser Datei sofort validieren (startet den Lauf direkt)
+  push:
+    branches: [main]
+    paths: ['.github/workflows/update-live.yml']
   workflow_dispatch:
 
 permissions:
