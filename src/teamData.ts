@@ -308,6 +308,16 @@ const isPastWithoutResult = (g: RawGame) => !isPlayed(g) && !!g.date && g.date <
 
 const outcome = (own: number, other: number): 'S' | 'U' | 'N' => (own > other ? 'S' : own === other ? 'U' : 'N');
 
+/** Ergebnis immer in Heim:Gast-Schreibweise (Standard-Ansicht der App). */
+export function homeScore(g: { isHome: boolean; gf: number; ga: number }): string {
+  return g.isHome ? `${g.gf}:${g.ga}` : `${g.ga}:${g.gf}`;
+}
+
+/** Halbzeitstand immer in Heim:Gast-Schreibweise. */
+export function homeHalfScore(g: { isHome: boolean; htGf: number; htGa: number }): string {
+  return g.isHome ? `${g.htGf}:${g.htGa}` : `${g.htGa}:${g.htGf}`;
+}
+
 /** Ergebnis eines Spiels aus Sicht der JSG; bei Rekonstruktion zaehlt die offizielle Wertung (0:0 kann Sieg/Niederlage sein). */
 function outcomeOfGame(g: RawGame, isHome: boolean): 'S' | 'U' | 'N' {
   if (g.reconstructed) {
@@ -717,8 +727,8 @@ function buildProfile(team: RawTeam): TeamProfile {
         htScore: g.htHome !== null && g.htGuest !== null ? `HZ ${g.htHome}:${g.htGuest}` : undefined,
         resultType: res === 'S' ? ('win' as const) : res === 'U' ? ('draw' as const) : ('loss' as const),
         report: g.reconstructed
-          ? `${resultWord(res)} ${own}:${other} nach Wertung ${isHome ? 'zu Hause' : 'auswärts'} gegen ${resolve(isHome ? g.guest : g.home)} – Ergebnis aus den offiziellen Tabellendaten rekonstruiert, ein Spielbericht ist nicht hinterlegt.`
-          : `${resultWord(res)} ${own}:${other} ${isHome ? 'zu Hause' : 'auswärts'} gegen ${resolve(isHome ? g.guest : g.home)} (${g.weekday}, ${g.dateShort}) in ${[g.gym, g.gymTown].filter(Boolean).join(', ')}.`,
+          ? `${resultWord(res)} nach Wertung ${isHome ? 'zu Hause gegen' : 'auswärts bei'} ${resolve(isHome ? g.guest : g.home)} (${g.goalsHome}:${g.goalsGuest}, ${g.weekday} ${g.dateShort}) – Ergebnis aus den offiziellen Tabellendaten rekonstruiert, ein Spielbericht ist nicht hinterlegt.`
+          : `${resultWord(res)} ${isHome ? 'zu Hause gegen' : 'auswärts bei'} ${resolve(isHome ? g.guest : g.home)} (${g.goalsHome}:${g.goalsGuest}, ${g.weekday} ${g.dateShort}) in ${[g.gym, g.gymTown].filter(Boolean).join(', ')}.`,
         reconstructed: Boolean(g.reconstructed),
         reportUrl: g.reportId && g.reportId !== '0' ? `https://spo.handball4all.de/misc/sboPublicReports.php?sGID=${g.reportId}` : undefined,
       };
@@ -944,7 +954,7 @@ export function teamStatusReport(profile: TeamProfile): string {
   return `**Liga-Status (Stand: ${today}, ${profile.info.season}):**
 Die **${profile.info.name}** (${profile.info.category}) steht in der **${profile.info.league}** nach ${jsg?.played ?? 0} Spielen auf **Platz ${jsg?.rank ?? '–'}** mit **${jsg?.ptsPlus ?? 0}:${jsg?.ptsMinus ?? 0} Punkten** (${jsg?.wins ?? 0} Siege, ${jsg?.draws ?? 0} Remis, ${jsg?.losses ?? 0} Niederlagen) und **${jsg?.goalsFor ?? 0}:${jsg?.goalsAgainst ?? 0} Toren** (${(jsg?.diff ?? 0) > 0 ? '+' : ''}${jsg?.diff ?? 0}).
 
-${last ? `• **Letztes Ergebnis (${last.shortLabel}):** ${resultWord(last.result)} ${last.gf}:${last.ga} ${last.isHome ? 'gegen' : 'bei'} ${last.opponent} (${last.date}).` : '• Noch kein Spiel absolviert.'}
+${last ? `• **Letztes Ergebnis (${last.shortLabel}):** ${resultWord(last.result)} ${last.isHome ? 'zu Hause gegen' : 'auswärts bei'} ${last.opponent} (${homeScore(last)}, ${last.date}).` : '• Noch kein Spiel absolviert.'}
 • **Form der letzten 5 Spiele:** ${form.length ? form.join(' – ') : '–'} (${form.reduce((acc, r) => acc + pointsOfResult(r), 0)} von ${form.length * 2} möglichen Punkten).
 • **Nächstes Spiel:** ${next ? `${next.dateStr}, ${next.timeStr} – ${next.homeTeam} vs. ${next.awayTeam} (${next.venue})` : 'kein Termin hinterlegt'}
 

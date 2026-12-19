@@ -3,7 +3,7 @@
 // Alle Antworten werden aus dem Profil der aktuell ausgewählten Mannschaft berechnet.
 
 import { PUBLIC_SOURCES } from './data';
-import { buildTeamProfile, type TeamProfile } from './teamData';
+import { buildTeamProfile, homeScore, type TeamProfile } from './teamData';
 
 const WB_PROFILE = buildTeamProfile('wB');
 
@@ -113,7 +113,7 @@ export function buildStatusReport(profile: TeamProfile = WB_PROFILE): string {
   return `**Liga-Status (Stand: ${formatToday()}, ${profile.info.season}):**
 Die **${profile.info.category}** der **${profile.info.name}** steht in der **${profile.info.league}** nach ${t.played} Spielen auf **Platz ${jsg?.rank ?? '–'}** mit **${t.points}:${t.played * 2 - t.points} Punkten** (${t.wins} Siege, ${t.draws} Remis, ${t.losses} Niederlagen) und **${t.gf}:${t.ga} Toren** (${diff > 0 ? '+' : ''}${diff}).
 
-• **Letztes Ergebnis (${last.shortLabel}):** ${last.result === 'S' ? 'Sieg' : last.result === 'U' ? 'Remis' : 'Niederlage'} ${last.gf}:${last.ga} ${last.isHome ? 'gegen' : 'bei'} ${last.opponent} (${last.date}).
+• **Letztes Ergebnis (${last.shortLabel}):** ${last.result === 'S' ? 'Sieg' : last.result === 'U' ? 'Remis' : 'Niederlage'} ${last.isHome ? 'zu Hause gegen' : 'auswärts bei'} ${last.opponent} (${homeScore(last)}, ${last.date}).
 • **Relative Spielstärke:** ${de(latest.rss)} / 100 (Ligaschnitt 50). Saisonbestwert: ${de(peak.rss)} am ${peak.shortLabel}.
 • **Form der letzten 5 Spiele:** ${(jsg?.form ?? []).join(' – ')} (${sum((jsg?.form ?? []).map(pointsOf))} von ${(jsg?.form ?? []).length * 2} möglichen Punkten).
 • **Nächstes Spiel (Spieltag ${md}):** ${nextMatchLine(profile)}
@@ -213,7 +213,7 @@ Der Index kombiniert Tordifferenz, Sieg/Niederlage-Bonus und die Tabellenpositio
 **Formvergleich:**
 • JSG: ${(jsg?.form ?? []).join(' – ')} · Ø ${de(ours.gf)} Tore / ${de(ours.ga)} Gegentore
 ${theirs && oppRow ? `• ${oppRow.team}: ${oppRow.form.join(' – ')} · Ø ${de(theirs.gf)} Tore / ${de(theirs.ga)} Gegentore` : ''}
-${prevMeeting ? `\nDas Hinspiel (${prevMeeting.shortLabel}) endete ${prevMeeting.gf}:${prevMeeting.ga} ${prevMeeting.result === 'S' ? 'für uns' : 'gegen uns'}.` : ''}`,
+${prevMeeting ? `\nDas Hinspiel (${prevMeeting.shortLabel}) endete ${homeScore(prevMeeting)} aus Heimsicht – ${prevMeeting.result === 'S' ? 'ein Sieg für uns' : 'eine Niederlage für uns'}.` : ''}`,
       sources,
     };
   }

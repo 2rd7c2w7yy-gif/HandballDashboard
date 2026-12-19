@@ -76,6 +76,8 @@ import {
   SNAPSHOT_INFO,
   applyLiveSnapshot,
   buildTodayGames,
+  homeScore,
+  homeHalfScore,
   type TodayGame,
 } from './teamData';
 import { fetchRemoteSnapshot, isStale, loadLocalSnapshot, saveLocalSnapshot, saveLastRefresh, refreshCooldownRemaining } from './liveSync';
@@ -550,7 +552,7 @@ export default function App() {
           opponentRank: curr.opponentRankAtMatch,
           isHome: curr.isHome,
           result: curr.result,
-          score: `${curr.gf}:${curr.ga}`,
+          score: homeScore(curr),
           goalDiff: curr.goalDiff,
           opponentFactor: curr.opponentFactor,
           singleScore: curr.singleScore,
@@ -563,7 +565,7 @@ export default function App() {
               opponentRank: prev.opponentRankAtMatch,
               isHome: prev.isHome,
               result: prev.result,
-              score: `${prev.gf}:${prev.ga}`,
+              score: homeScore(prev),
               goalDiff: prev.goalDiff,
               opponentFactor: prev.opponentFactor,
               singleScore: prev.singleScore,
@@ -1074,8 +1076,8 @@ export default function App() {
           <div className="text-slate-400">Spielergebnis an {d.shortLabel} ({d.isHome ? 'Heim' : 'Auswärts'}):</div>
           <div className="flex items-center justify-between font-semibold">
             <span className="truncate pr-2">gg. #{d.opponentRank} {d.opponent}</span>
-            <span className={d.result === 'S' ? 'text-emerald-400 font-extrabold' : 'text-rose-400 font-extrabold'}>
-              {d.jsgScorePerspective} ({d.result})
+            <span className={d.result === 'S' ? 'text-emerald-400 font-extrabold' : d.result === 'U' ? 'text-amber-400 font-extrabold' : 'text-rose-400 font-extrabold'}>
+              {d.scoreStr} ({d.result})
             </span>
           </div>
         </div>
@@ -1122,7 +1124,7 @@ export default function App() {
             </div>
             <div className="flex items-center justify-between text-slate-200">
               <span className="truncate pr-2">gg. <strong>#{d.currGame.opponentRank}</strong> {d.currGame.opponent}</span>
-              <span className={d.currGame.result === 'S' ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+              <span className={d.currGame.result === 'S' ? 'text-emerald-400 font-bold' : d.currGame.result === 'U' ? 'text-amber-400 font-bold' : 'text-rose-400 font-bold'}>
                 {d.currGame.score} ({d.currGame.result})
               </span>
             </div>
@@ -1140,7 +1142,7 @@ export default function App() {
               </div>
               <div className="flex items-center justify-between text-slate-300">
                 <span className="truncate pr-2">gg. <strong>#{d.prevGame.opponentRank}</strong> {d.prevGame.opponent}</span>
-                <span className={d.prevGame.result === 'S' ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+                <span className={d.prevGame.result === 'S' ? 'text-emerald-400 font-bold' : d.prevGame.result === 'U' ? 'text-amber-400 font-bold' : 'text-rose-400 font-bold'}>
                   {d.prevGame.score} ({d.prevGame.result})
                 </span>
               </div>
@@ -1929,6 +1931,8 @@ export default function App() {
                               className={`px-2.5 py-1 rounded-lg text-xs font-extrabold tabular-nums flex-shrink-0 ${
                                 match.resultType === 'win'
                                   ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300/50'
+                                  : match.resultType === 'draw'
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300/50'
                                   : match.resultType
                                   ? 'bg-rose-100/70 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200'
                                   : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
@@ -3006,7 +3010,7 @@ export default function App() {
                   </div>
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200 self-start sm:self-center">
                     {previousMeeting
-                      ? `Hinspiel (${previousMeeting.shortLabel}): ${previousMeeting.gf}:${previousMeeting.ga} (HZ ${previousMeeting.htGf}:${previousMeeting.htGa})`
+                      ? `Hinspiel (${previousMeeting.shortLabel}): ${homeScore(previousMeeting)} (HZ ${homeHalfScore(previousMeeting)})`
                       : 'Kein direktes Duell in dieser Saison'}
                   </span>
                 </div>
@@ -3767,6 +3771,8 @@ export default function App() {
                                       className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-black tabular-nums ${
                                         match.resultType === 'win'
                                           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300/60'
+                                          : match.resultType === 'draw'
+                                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300/60'
                                           : match.resultType
                                           ? 'bg-rose-100/80 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200 border border-rose-300/40'
                                           : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'

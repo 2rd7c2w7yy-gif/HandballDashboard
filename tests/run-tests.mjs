@@ -283,6 +283,29 @@ check(
 
 const WB = teamData.buildTeamProfile('wB');
 const WB_ROW = WB.standings.find((t) => t.isJsg);
+const WB_AWAY_LOG = WB.gameLog.find((g) => !g.isHome);
+const WB_AWAY_CARD = WB.matches.find((m) => m.status === 'completed' && m.dateStr === WB_AWAY_LOG.date);
+check(
+  'Heimsicht: Auswaerts-Spielkarte zeigt Heim:Gast',
+  !!WB_AWAY_CARD && WB_AWAY_CARD.score === `${WB_AWAY_LOG.ga}:${WB_AWAY_LOG.gf}`,
+  WB_AWAY_CARD ? `${WB_AWAY_CARD.score} (erwartet ${WB_AWAY_LOG.ga}:${WB_AWAY_LOG.gf})` : 'fehlt'
+);
+check(
+  'Heimsicht: Berichtstext nennt Heim:Gast bei Auswaertsspielen',
+  !!WB_AWAY_CARD && (WB_AWAY_CARD.report ?? '').includes(`(${WB_AWAY_LOG.ga}:${WB_AWAY_LOG.gf}`),
+  (WB_AWAY_CARD?.report ?? 'fehlt').slice(0, 80)
+);
+const WB_LAST_LOG = WB.gameLog[WB.gameLog.length - 1];
+check(
+  'Heimsicht: Statusbericht letztes Ergebnis in Heim:Gast',
+  teamData.teamStatusReport(WB).includes(`(${teamData.homeScore(WB_LAST_LOG)}, ${WB_LAST_LOG.date})`),
+  'erwartet: (' + teamData.homeScore(WB_LAST_LOG) + ', ' + WB_LAST_LOG.date + ')'
+);
+check(
+  'Farben: Sieger-Grün nur bei JSG-Sieg (Karte als win markiert)',
+  WB_AWAY_CARD ? (WB_AWAY_LOG.result === 'S' ? WB_AWAY_CARD.resultType === 'win' : WB_AWAY_CARD.resultType !== 'win') : false,
+  WB_AWAY_LOG.result + ' -> ' + (WB_AWAY_CARD?.resultType ?? 'fehlt')
+);
 const WB_SQUAD = WB.squad;
 const WB_TOP = [...WB_SQUAD].filter((p) => p.goals > 0).sort((a, b) => b.goals - a.goals)[0];
 const WB_MIN = [...WB_SQUAD].sort((a, b) => a.goals - b.goals || a.name.localeCompare(b.name))[0];
