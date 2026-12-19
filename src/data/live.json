@@ -1,6 +1,6 @@
 {
   "day": "2026-12-19",
-  "fetchedAt": "2026-12-19T11:50:42.307Z",
+  "fetchedAt": "2026-12-19T12:01:46.552Z",
   "games": [
     {
       "id": "9542596",
@@ -12,8 +12,8 @@
       "isHome": false,
       "time": "12:00",
       "venue": "TSG Halle am Hallenbad, Weinheim",
-      "goalsHome": 13,
-      "goalsGuest": 10,
+      "goalsHome": 17,
+      "goalsGuest": 16,
       "htHome": null,
       "htGuest": null,
       "live": true
