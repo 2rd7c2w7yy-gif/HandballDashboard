@@ -149,6 +149,54 @@ check(
 );
 check('Live: API-Datum dd.mm.yy wird zu ISO', liveMod.isoDateFromApi('19.12.26') === '2026-12-19' && liveMod.isoDateFromApi('20.09.26') === '2026-09-20' && liveMod.isoDateFromApi('x') === null);
 check(
+  'Live: API-Spiel uebernimmt Spielbericht-ID (sGID)',
+  (() => {
+    const a = liveMod.applyApiGame({ ...synthBaseForLive, reportId: '0' }, { ...apiGameForLive, sGID: '3584069' });
+    const b = liveMod.applyApiGame({ ...synthBaseForLive, reportId: '4711' }, { ...apiGameForLive });
+    return a.reportId === '3584069' && b.reportId === '4711';
+  })()
+);
+const minStartForLive = new Date(teamData.isoDateTime(gameDayForLive, '10:00')).getTime();
+check(
+  'Live: Spielminute ab Anpfiff (23 Min vergangen -> 24. Minute)',
+  liveMod.gameMinuteLabel(
+    { ...synthBaseForLive, time: '10:00', live: true, htHome: null, htGuest: null },
+    gameDayForLive,
+    new Date(minStartForLive + 23 * 60_000)
+  ) === '24. Minute'
+);
+check(
+  'Live: Spielminute zur Halbzeitpause-Uebergangsphase bleibt 1. Halbzeit bis HT-Stand',
+  liveMod.gameMinuteLabel(
+    { ...synthBaseForLive, time: '10:00', live: true, htHome: null, htGuest: null },
+    gameDayForLive,
+    new Date(minStartForLive + 55 * 60_000)
+  ) === '56. Minute'
+);
+check(
+  'Live: ab 60 Minuten -> 60+ Minuten',
+  liveMod.gameMinuteLabel({ ...synthBaseForLive, time: '10:00', live: true, htHome: null, htGuest: null }, gameDayForLive, new Date(minStartForLive + 63 * 60_000)) === '60+ Minuten'
+);
+check(
+  'Live: mit Halbzeitstand -> 2. Halbzeit',
+  liveMod.gameMinuteLabel(
+    { ...synthBaseForLive, time: '10:00', live: true, htHome: 8, htGuest: 6 },
+    gameDayForLive,
+    new Date(minStartForLive + 40 * 60_000)
+  ) === '2. Halbzeit'
+);
+check(
+  'Live: keine Spielminute fuer nicht laufende Spiele',
+  (() => {
+    const notLive = { ...synthBaseForLive, time: '10:00', live: false };
+    const before = { ...synthBaseForLive, time: '10:00', live: true, htHome: null, htGuest: null };
+    return (
+      liveMod.gameMinuteLabel(notLive, gameDayForLive, new Date(minStartForLive + 23 * 60_000)) === null &&
+      liveMod.gameMinuteLabel(before, gameDayForLive, new Date(minStartForLive - 5 * 60_000)) === null
+    );
+  })()
+);
+check(
   'Live: Metadaten der Baseline bleiben beim API-Abruf erhalten',
   (() => {
     const a = liveMod.applyApiGame(synthBaseForLive, apiGameForLive);
@@ -550,6 +598,7 @@ check(
 );
 check('Live: Tab-Titel vorhanden', text().includes('Spiele heute – Live-Ticker'));
 check('Live: Aktualisierungs-Hinweis vorhanden', text().includes('Aktualisierung:') && text().includes('handball4all-Schnittstelle'));
+check('Live: Strafen-Hinweis vorhanden', text().includes('Strafen:') && text().includes('werden live nicht'));
 check(
   'Live: Hinweis nennt 60-Sekunden-Aktualisierung',
   text().includes('alle 60 Sekunden') && text().includes('handball4all-Schnittstelle') && !/alle 10 Minuten/.test(text()),
@@ -578,6 +627,13 @@ if (todayMergedUI.length > 0) {
     `${firstTodayUI.home} vor ${firstTodayUI.guest}`
   );
   check('Live: Heim/Gast-Kennzeichnung in der Spielkarte', cardTextUI.includes('Heim') && cardTextUI.includes('Gast'));
+  check(
+    'Live: Spielbericht-Link nur bei vorhandener Berichts-ID',
+    firstTodayUI.reportId && firstTodayUI.reportId !== '0'
+      ? !![...document.querySelectorAll('a')].find((a) => (a.getAttribute('href') || '').includes('sboPublicReports.php?sGID=' + firstTodayUI.reportId))
+      : ![...document.querySelectorAll('a')].some((a) => (a.getAttribute('href') || '').includes('sboPublicReports.php?sGID=' + (firstTodayUI.reportId || '0'))),
+    'reportId: ' + (firstTodayUI.reportId ?? '0')
+  );
   if (firstTodayUI.goalsHome !== null && firstTodayUI.goalsGuest !== null) {
     check(
       'Live: Ergebnis in Heim:Gast-Reihenfolge',

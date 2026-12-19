@@ -1,6 +1,6 @@
 {
   "day": "2026-12-19",
-  "fetchedAt": "2026-12-19T12:17:09.651Z",
+  "fetchedAt": "2026-12-19T12:48:23.829Z",
   "games": [
     {
       "id": "9542596",
@@ -12,11 +12,12 @@
       "isHome": false,
       "time": "12:00",
       "venue": "TSG Halle am Hallenbad, Weinheim",
-      "goalsHome": 21,
-      "goalsGuest": 23,
-      "htHome": null,
-      "htGuest": null,
-      "live": true
+      "goalsHome": 23,
+      "goalsGuest": 29,
+      "htHome": 11,
+      "htGuest": 8,
+      "live": false,
+      "reportId": "3584069"
     },
     {
       "id": "9528661",
@@ -32,7 +33,8 @@
       "goalsGuest": null,
       "htHome": null,
       "htGuest": null,
-      "live": false
+      "live": false,
+      "reportId": "0"
     }
   ]
 }

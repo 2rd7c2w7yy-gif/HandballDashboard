@@ -125,6 +125,7 @@ export function applyApiGame(baseline: TodayGame, g: ApiGame): TodayGame {
     htHome: played && htHome !== '' ? Number(htHome) : null,
     htGuest: played && htGuest !== '' ? Number(htGuest) : null,
     live: Boolean(g.live),
+    reportId: str(g.sGID) || baseline.reportId || '0',
   };
 }
 
@@ -165,6 +166,28 @@ export async function refreshTodayGames(baseline: TodayGame[], dayIso: string): 
   } catch {
     return null;
   }
+}
+
+// ------------------------------------------------- Spielminute
+
+/**
+ * Spielminute für die Live-Anzeige (nur solange die API das Spiel als
+ * "live" meldet):
+ * - 1. Halbzeit (noch kein Halbzeitstand): "N. Minute" ab Anpfiff
+ * - 2. Halbzeit (Halbzeitstand steht): "2. Halbzeit" (Beginn der zweiten
+ *   Hälfte hängt von der Länge der Pause ab und wird nicht spekulativ berechnet)
+ * - ab 60 Minuten: "60+ Minuten"
+ */
+export function gameMinuteLabel(g: TodayGame, dayIso: string, now: Date): string | null {
+  if (!g.live) return null;
+  const iso = isoDateTime(dayIso, g.time);
+  const start = iso ? new Date(iso).getTime() : Number.NaN;
+  if (!Number.isFinite(start)) return null;
+  const elapsed = Math.floor((now.getTime() - start) / 60_000);
+  if (elapsed < 0) return null;
+  if (g.htHome !== null || g.htGuest !== null) return '2. Halbzeit';
+  if (elapsed >= 60) return '60+ Minuten';
+  return `${elapsed + 1}. Minute`;
 }
 
 // ------------------------------------------------- Nachrichtenticker

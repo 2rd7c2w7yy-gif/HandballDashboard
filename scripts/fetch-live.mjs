@@ -97,6 +97,7 @@ function normalizeLiveGame(g, team, leagueName) {
     htHome: played && htHome !== '' ? num(htHome) : null,
     htGuest: played && htGuest !== '' ? num(htGuest) : null,
     live: Boolean(g.live),
+    reportId: String(g.sGID ?? '0'),
   };
 }
 
@@ -173,6 +174,7 @@ async function main() {
             htHome: null,
             htGuest: null,
             live: false,
+            reportId: g.reportId ?? '0',
           })));
           console.log('heute nicht mehr in der API gefunden – Snapshot-Eintrag übernommen.');
         } else {
@@ -204,6 +206,7 @@ async function main() {
                 htHome: null,
                 htGuest: null,
                 live: false,
+                reportId: g.reportId ?? '0',
               }));
         games.push(...fallback);
       }
