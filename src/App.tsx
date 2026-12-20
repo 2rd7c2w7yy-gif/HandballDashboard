@@ -89,6 +89,7 @@ import {
   diffTickerMessages,
   gameMinuteLabel,
   gameStatus,
+  shouldPollLive,
   anyGameActive,
   localDayIso,
   type LiveFile,
@@ -178,8 +179,14 @@ export default function App() {
   // 1. Direkt von der offiziellen handball4all-Schnittstelle (CORS *, kein Key noetig),
   // 2. Fallback: regelmaessig aktualisierter GitHub-Snapshot (Live-Workflow).
   const pollLiveRef = React.useRef<() => Promise<void>>(async () => {});
+  // 60-Sekunden-Polling nur, solange ein Spiel laeuft oder in ≤ 10 Minuten beginnt;
+  // sind alle Spiele beendet, wird das Update beendet (kein weiterer Datenabruf).
+  const pollWindowOpen = useMemo(
+    () => shouldPollLive(todayGames, todayIso, new Date(nowTick)),
+    [todayGames, todayIso, nowTick]
+  );
   useEffect(() => {
-    if (!hasGamesToday) return;
+    if (!pollWindowOpen) return;
     let cancelled = false;
     const poll = async () => {
       const direct = await refreshTodayGames(baselineToday, todayIso);
@@ -199,7 +206,7 @@ export default function App() {
       clearInterval(timer);
       pollLiveRef.current = async () => {};
     };
-  }, [hasGamesToday, todayIso, baselineToday]);
+  }, [pollWindowOpen, todayIso, baselineToday]);
 
   // Live-Tab geoeffnet oder Browser-Tab wiedersichtbar: SOFORT aktualisieren
   useEffect(() => {
@@ -1959,7 +1966,7 @@ export default function App() {
               </div>
 
               {/* TRAINING SCHEDULE QUICK CARDS ON OVERVIEW */}
-              <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div id="training-section" className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
                     <MapPin className="w-5 h-5 text-red-600" />
@@ -3998,7 +4005,7 @@ export default function App() {
               )}
 
               {/* Training Schedule & Venues Section */}
-              <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div id="training-section-squad" className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div className="pb-4 border-b border-slate-200 dark:border-slate-800">
                   <h2 className="text-xl font-extrabold flex items-center gap-2">
                     <MapPin className="w-6 h-6 text-red-600" />

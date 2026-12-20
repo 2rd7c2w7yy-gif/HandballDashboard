@@ -582,7 +582,8 @@ check('Übersicht: Power-Index Karte', text().includes('Relative Spielstärke'))
 check('Übersicht: Countdown oder Spieltag', text().includes('Tage') || text().includes('Spieltag erreicht'));
 check('Übersicht: Top-Torschützin', text().includes(WB_TOP.name), WB_TOP.name);
 check('Übersicht: Trainingszeiten', text().includes('Neckarhalle Ilvesheim'));
-check('Übersicht wB: Trainingszeit 18:30', text().includes('18:30'));
+const trainingSectionText = () => document.querySelector('#training-section')?.textContent ?? '';
+check('Übersicht wB: Trainingszeit 18:30', trainingSectionText().includes('18:30'), trainingSectionText().slice(0, 90));
 check('Übersicht: Nächster Heimspieltag sichtbar', text().includes('Nächster Heimspieltag'));
 check('Übersicht: Liste „Weitere kommende Heimspiele“ sichtbar', text().includes('Weitere kommende Heimspiele'));
 check(
@@ -866,8 +867,8 @@ check(
 );
 check(
   'Wechsel Damen 1: Trainingszeit 20:00 Uhr statt 18:30',
-  text().includes('20:00') && !text().includes('18:30'),
-  text().match(/\d{2}:\d{2}/g)?.slice(0, 4).join(' ')
+  trainingSectionText().includes('20:00') && !trainingSectionText().includes('18:30'),
+  trainingSectionText().match(/\d{2}:\d{2}/g)?.slice(0, 4).join(' ')
 );
 check(
   'Wechsel Damen 1: Bilanz NICHT mehr wB 252:264',

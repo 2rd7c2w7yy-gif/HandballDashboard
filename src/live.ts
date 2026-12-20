@@ -58,24 +58,41 @@ export function mergeTodayGames(baseline: TodayGame[], liveFile: LiveFile | null
 export type GameStatus = 'upcoming' | 'live' | 'finished';
 
 /**
- * Status eines heutigen Spiels:
- * - live: API meldet das Spiel als laufend oder der Spielstand steht fest,
- *         während das Spiel noch im Zeitfenster (Anpfiff + 2,5 h) läuft
- * - finished: Spielstand steht fest und das Zeitfenster ist abgelaufen
+ * Status eines heutigen Spiels – maßgeblich ist das Live-Flag von handball4all:
+ * - live: die API meldet das Spiel als laufend (Anpfiff bis Abpfiff inkl. Halbzeitpause)
+ * - finished: Spielstand steht fest, das Spiel ist beendet (Live-Flag weg)
  * - upcoming: noch kein Spielstand bekannt
+ *
+ * Kein zeitfenster-basierter "Live"-Fallback mehr: nach dem Ende eines Spiels
+ * zeigt die Karte sofort "Beendet" statt bis zu 2,5 Stunden "Live".
  */
 export function gameStatus(g: TodayGame, dayIso: string, now: Date): GameStatus {
+  void dayIso;
+  void now;
   if (g.live) return 'live';
   if (g.goalsHome === null || g.goalsGuest === null) return 'upcoming';
-  const iso = isoDateTime(dayIso, g.time);
-  const start = iso ? new Date(iso).getTime() : Number.NaN;
-  if (!Number.isFinite(start)) return 'finished';
-  return now.getTime() <= start + 150 * 60_000 ? 'live' : 'finished';
+  return 'finished';
 }
 
-/** true, solange irgendein Spiel des Tages im Zeitfenster läuft. */
+/** true, solange irgendein Spiel des Tages gerade läuft. */
 export function anyGameActive(games: TodayGame[], dayIso: string, now: Date): boolean {
-  return games.some((g) => gameStatus(g, dayIso, now) !== 'upcoming');
+  return games.some((g) => gameStatus(g, dayIso, now) === 'live');
+}
+
+/**
+ * true, solange die 60-Sekunden-Aktualisierung laufen soll:
+ * mindestens ein Spiel läuft ODER beginnt in den nächsten 10 Minuten.
+ * Sind alle Spiele beendet (oder starten erst später), wird nicht mehr gepollt.
+ */
+export function shouldPollLive(games: TodayGame[], dayIso: string, now: Date): boolean {
+  return games.some((g) => {
+    const status = gameStatus(g, dayIso, now);
+    if (status === 'live') return true;
+    if (status !== 'upcoming') return false;
+    const iso = isoDateTime(dayIso, g.time);
+    const start = iso ? new Date(iso).getTime() : Number.NaN;
+    return Number.isFinite(start) && start - now.getTime() <= 10 * 60_000;
+  });
 }
 
 /** Heutiges Datum (YYYY-MM-DD) in der lokalen Zeitzone des Browsers. */

@@ -899,10 +899,12 @@ export function buildTodayGames(dayIso: string): TodayGame[] {
         isHome: g.home === jsgSide,
         time: g.time,
         venue: [g.gym, g.gymTown].filter(Boolean).join(', '),
-        goalsHome: g.goalsHome,
-        goalsGuest: g.goalsGuest,
-        htHome: g.htHome,
-        htGuest: g.htGuest,
+        // 0:0-Platzhalter ausstehender Partien neutralisieren: echte Spielstaende
+        // gibt es erst mit Live-Flag (laufendes Spiel) oder mit Spielbericht.
+        goalsHome: g.live || g.reportId !== '0' ? g.goalsHome : null,
+        goalsGuest: g.live || g.reportId !== '0' ? g.goalsGuest : null,
+        htHome: g.live || g.reportId !== '0' ? g.htHome : null,
+        htGuest: g.live || g.reportId !== '0' ? g.htGuest : null,
         live: g.live,
         reportId: g.reportId ?? '0',
       });
