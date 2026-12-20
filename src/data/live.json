@@ -1,6 +1,6 @@
 {
   "day": "2026-12-20",
-  "fetchedAt": "2026-12-20T12:32:59.399Z",
+  "fetchedAt": "2026-12-20T15:08:23.552Z",
   "games": [
     {
       "id": "9531851",
@@ -29,11 +29,11 @@
       "isHome": false,
       "time": "16:00",
       "venue": "Mannaberg-Halle, Rauenberg",
-      "goalsHome": null,
-      "goalsGuest": null,
+      "goalsHome": 5,
+      "goalsGuest": 6,
       "htHome": null,
       "htGuest": null,
-      "live": false,
+      "live": true,
       "reportId": "0"
     },
     {
@@ -46,11 +46,11 @@
       "isHome": false,
       "time": "16:00",
       "venue": "Heinrich-Beck-Halle, Hirschberg-Leutershausen",
-      "goalsHome": null,
-      "goalsGuest": null,
+      "goalsHome": 2,
+      "goalsGuest": 1,
       "htHome": null,
       "htGuest": null,
-      "live": false,
+      "live": true,
       "reportId": "0"
     },
     {
