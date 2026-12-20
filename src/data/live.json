@@ -1,6 +1,6 @@
 {
   "day": "2026-12-20",
-  "fetchedAt": "2026-12-20T16:38:12.864Z",
+  "fetchedAt": "2026-12-20T17:31:51.184Z",
   "games": [
     {
       "id": "9531851",
@@ -69,14 +69,14 @@
       "isHome": false,
       "time": "18:30",
       "venue": "Sportzentrum West, Heidelberg",
-      "goalsHome": null,
-      "goalsGuest": null,
+      "goalsHome": 1,
+      "goalsGuest": 1,
       "htHome": null,
       "htGuest": null,
-      "live": false,
+      "live": true,
       "reportId": "0",
-      "liveSince": null,
-      "lastEventAt": null
+      "liveSince": 1797787911180,
+      "lastEventAt": 1797787911180
     }
   ]
 }
