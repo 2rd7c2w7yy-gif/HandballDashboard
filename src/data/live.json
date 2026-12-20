@@ -1,6 +1,6 @@
 {
   "day": "2026-12-20",
-  "fetchedAt": "2026-12-20T05:39:29.545Z",
+  "fetchedAt": "2026-12-20T11:24:30.425Z",
   "games": [
     {
       "id": "9531851",
@@ -12,11 +12,11 @@
       "isHome": false,
       "time": "12:15",
       "venue": "Sportzentrum Harres, St. Leon-Rot",
-      "goalsHome": null,
-      "goalsGuest": null,
+      "goalsHome": 4,
+      "goalsGuest": 2,
       "htHome": null,
       "htGuest": null,
-      "live": false,
+      "live": true,
       "reportId": "0"
     },
     {
