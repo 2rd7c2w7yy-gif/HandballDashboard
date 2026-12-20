@@ -203,7 +203,15 @@ async function main() {
         await sleep(150);
       }
       gameDiscipline.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
-      const squad = aggregateSquad(rosterEntries);
+      let squad = aggregateSquad(rosterEntries);
+      // Datenintegrität: Bleibt der Kader leer (z. B. weil Spielberichte
+      // gerade nicht abrufbar sind), wird der zuletzt gültige Kader behalten,
+      // statt einen leeren Kader in den Snapshot zu schreiben.
+      const prevSquad = previous?.teams?.find((t) => t.key === team.key)?.squad ?? [];
+      if (squad.length === 0 && prevSquad.length > 0) {
+        console.warn(`  Hinweis ${team.key}: Kader blieb leer – Spielerstatistiken vom letzten Stand übernommen.`);
+        squad = prevSquad;
+      }
       const squadGoals = squad.reduce((a, p) => a + p.goals, 0);
 
       // Trainingszeiten und Trainer:innen der Mannschaft von der Vereinsseite holen

@@ -119,6 +119,36 @@ check(
 );
 check('Live: localDayIso liefert YYYY-MM-DD', /^\d{4}-\d{2}-\d{2}$/.test(liveMod.localDayIso(new Date())));
 
+// --- Farb-Logik: JSG-Sicht (Gruen vorne, Rot hinten; hell = live, dunkel = beendet) ---
+check(
+  'Farbe: Tönung Sieg/Niederlage/Remis aus JSG-Sicht (Heim)',
+  liveMod.jsgScoreTone(30, 25, true) === 'win' &&
+    liveMod.jsgScoreTone(25, 30, true) === 'loss' &&
+    liveMod.jsgScoreTone(25, 25, true) === 'draw' &&
+    liveMod.jsgScoreTone(null, 25, true) === 'neutral'
+);
+check(
+  'Farbe: Tönung dreht sich bei Auswaertsspiel',
+  liveMod.jsgScoreTone(25, 30, false) === 'win' && liveMod.jsgScoreTone(30, 25, false) === 'loss'
+);
+check(
+  'Farbe: helle Textfarben waehrend das Spiel laeuft',
+  liveMod.scoreTextClasses('win', true).includes('text-emerald-400') &&
+    liveMod.scoreTextClasses('loss', true).includes('text-rose-400')
+);
+check(
+  'Farbe: dunkle Textfarben nach Spielende',
+  liveMod.scoreTextClasses('win', false).includes('text-emerald-700') &&
+    liveMod.scoreTextClasses('loss', false).includes('text-rose-700')
+);
+check(
+  'Farbe: Ergebnis-Pills dunkel Gruen/Rot, Remis Amber',
+  liveMod.scorePillClasses('win').includes('bg-emerald-700') &&
+    liveMod.scorePillClasses('loss').includes('bg-rose-700') &&
+    liveMod.scorePillClasses('draw').includes('bg-amber-100') &&
+    liveMod.scorePillClasses(undefined).includes('bg-slate-100')
+);
+
 // --- Veraltete Termine ohne Ergebnis (wA: 05.12.2026 ohne Bericht) ---
 const WA_P = teamData.buildTeamProfile('wA');
 const WA_UPCOMING = WA_P.matches.filter((m) => m.status === 'upcoming');
@@ -316,6 +346,7 @@ const SM_ATT = WB_SQUAD.reduce((a, p) => a + p.sevenMAttempts, 0);
 const SM_PCT = (SM_ATT > 0 ? (SM_GOALS / SM_ATT) * 100 : 0).toFixed(1).replace('.', ',');
 const D1P = teamData.buildTeamProfile('d1');
 const D1_TOP = [...D1P.squad].filter((p) => p.goals > 0).sort((a, b) => b.goals - a.goals)[0];
+const D1_ROW = D1P.standings.find((t) => t.isJsg);
 const H2P = teamData.buildTeamProfile('h2');
 const H2_TOP = [...H2P.squad].filter((p) => p.goals > 0).sort((a, b) => b.goals - a.goals)[0];
 const D1 = teamData.buildTeamProfile('d1');
@@ -698,6 +729,17 @@ if (todayMergedUI.length > 0) {
       new RegExp(`${firstTodayUI.goalsHome}\\s*:\\s*${firstTodayUI.goalsGuest}`).test(cardTextUI),
       `${firstTodayUI.goalsHome}:${firstTodayUI.goalsGuest}`
     );
+    const toneUI = liveMod.jsgScoreTone(firstTodayUI.goalsHome, firstTodayUI.goalsGuest, firstTodayUI.isHome);
+    const isLiveUI = liveMod.gameStatus(firstTodayUI, todayIsoUI, new Date()) === 'live';
+    check(
+      'Live: Spielstand-Farbe aus JSG-Sicht (hell=dunkel je Status)',
+      (() => {
+        const scoreEl = [...(cardEl?.querySelectorAll('div') ?? [])].find((d) => (d.className || '').includes('tabular-nums') && d.textContent.trim().includes(':'));
+        const expected = liveMod.scoreTextClasses(toneUI, isLiveUI);
+        return !!scoreEl && (scoreEl.className || '').includes(expected.split(' ')[0]);
+      })(),
+      `Ton: ${toneUI}, live: ${isLiveUI}`
+    );
   }
 } else {
   check('Live: Leerzustand ohne Spiele heute', text().includes('Heute stehen keine Spiele der JSG an'));
@@ -872,7 +914,7 @@ check(
 );
 check(
   'Wechsel Damen 1: Bilanz NICHT mehr wB 252:264',
-  !text().includes('252:264') && text().includes('254:295 Tore'),
+  !text().includes('252:264') && text().includes(`${D1_ROW?.goalsFor ?? '?'}:${D1_ROW?.goalsAgainst ?? '?'} Tore`),
   text().match(/\d+ Siege • \d+ Remis • \d+ Niederlagen \(\d+:\d+ Tore\)/)?.[0] ?? 'fehlt'
 );
 await click('Live-Sync & Quellen');

@@ -101,6 +101,69 @@ export function localDayIso(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/**
+ * Ergebnis-Tönung aus JSG-Sicht: liegt die eigene Mannschaft vorne (win) oder
+ * hinten (loss)? Für laufende UND beendete Spiele nutzbar.
+ */
+export type ScoreTone = 'win' | 'draw' | 'loss' | 'neutral';
+
+export function jsgScoreTone(
+  goalsHome: number | null | undefined,
+  goalsGuest: number | null | undefined,
+  isHome: boolean
+): ScoreTone {
+  if (goalsHome === null || goalsHome === undefined || goalsGuest === null || goalsGuest === undefined) {
+    return 'neutral';
+  }
+  const own = isHome ? goalsHome : goalsGuest;
+  const opp = isHome ? goalsGuest : goalsHome;
+  if (own > opp) return 'win';
+  if (own < opp) return 'loss';
+  return 'draw';
+}
+
+/**
+ * Textfarbe für Spielstände aus JSG-Sicht:
+ * - Vorliegend/hinten: Grün/Rot – helles Grün/Rot, solange das Spiel läuft,
+ *   dunkles Grün/Rot, sobald es beendet ist.
+ * - Unentschieden: Amber; ohne Spielstand neutral.
+ */
+export function scoreTextClasses(tone: ScoreTone, live: boolean): string {
+  switch (tone) {
+    case 'win':
+      return live
+        ? 'text-emerald-400' // helles Grün
+        : 'text-emerald-700 dark:text-emerald-300'; // dunkles Grün
+    case 'loss':
+      return live
+        ? 'text-rose-400' // helles Rot
+        : 'text-rose-700 dark:text-rose-300'; // dunkles Rot
+    case 'draw':
+      return live
+        ? 'text-amber-400'
+        : 'text-amber-700 dark:text-amber-300';
+    default:
+      return 'text-slate-900 dark:text-white';
+  }
+}
+
+/**
+ * Pill-/Badge-Klassen für beendete Spiele (Spielplan, Übersicht):
+ * Sieg dunkles Grün, Niederlage dunkles Rot, Remis Amber, sonst neutral.
+ */
+export function scorePillClasses(resultType: 'win' | 'loss' | 'draw' | null | undefined): string {
+  switch (resultType) {
+    case 'win':
+      return 'bg-emerald-700 text-white dark:bg-emerald-800 dark:text-emerald-50 border border-emerald-800/60';
+    case 'draw':
+      return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300/60';
+    case 'loss':
+      return 'bg-rose-700 text-white dark:bg-rose-800 dark:text-rose-50 border border-rose-800/60';
+    default:
+      return 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
+  }
+}
+
 // ------------------------------------------------- Direktabruf handball4all
 
 const H4A_API = 'https://spo.handball4all.de/service/if_g_json.php';

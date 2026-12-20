@@ -6,8 +6,14 @@ import { PDFParse } from 'pdf-parse';
 
 export const REPORT_API = 'https://spo.handball4all.de/misc/sboPublicReports.php?sGID=';
 
-/** API-Key/Auth ausgelagert nach scripts/h4a-auth.mjs (abhaengigkeitsfrei). */
-export { API_KEY, authHeaders } from './h4a-auth.mjs';
+/**
+ * API-Key/Auth ausgelagert nach scripts/h4a-auth.mjs (abhaengigkeitsfrei).
+ * Wichtig: zusaetzlich zum Re-Export einen lokalen Import, damit
+ * fetchReportText() authHeaders() im eigenen Scope nutzen kann –
+ * ein reiner `export ... from` bindet den Namen nicht lokal.
+ */
+import { API_KEY, authHeaders } from './h4a-auth.mjs';
+export { API_KEY, authHeaders };
 
 const STAT_TOKEN = /^(\d{1,3}|\d{1,2}:\d{2}|\d+\/\d+)$/;
 

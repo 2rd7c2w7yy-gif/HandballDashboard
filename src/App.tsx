@@ -91,6 +91,9 @@ import {
   gameStatus,
   shouldPollLive,
   anyGameActive,
+  jsgScoreTone,
+  scoreTextClasses,
+  scorePillClasses,
   localDayIso,
   type LiveFile,
   type TickerMessage,
@@ -1618,9 +1621,10 @@ export default function App() {
                             <div className="text-[11px] text-slate-500 dark:text-slate-400">{m.dateStr}</div>
                           </div>
                           <span
-                            className={`text-sm font-black tabular-nums ${
-                              m.resultType === 'win' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
-                            }`}
+                            className={`text-sm font-black tabular-nums ${scoreTextClasses(
+                              m.resultType ?? 'neutral',
+                              false
+                            )}`}
                           >
                             {m.score}
                           </span>
@@ -1935,15 +1939,9 @@ export default function App() {
                               </div>
                             </div>
                             <span
-                              className={`px-2.5 py-1 rounded-lg text-xs font-extrabold tabular-nums flex-shrink-0 ${
-                                match.resultType === 'win'
-                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300/50'
-                                  : match.resultType === 'draw'
-                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300/50'
-                                  : match.resultType
-                                  ? 'bg-rose-100/70 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200'
-                                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                              }`}
+                              className={`px-2.5 py-1 rounded-lg text-xs font-extrabold tabular-nums flex-shrink-0 ${scorePillClasses(
+                                match.resultType
+                              )}`}
                             >
                               {match.score}
                             </span>
@@ -2240,6 +2238,7 @@ export default function App() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                   {todayGames.map((g) => {
                     const status = gameStatus(g, todayIso, new Date(nowTick));
+                    const tone = jsgScoreTone(g.goalsHome, g.goalsGuest, g.isHome);
                     return (
                       <div
                         key={`${g.teamKey}-${g.id}`}
@@ -2304,9 +2303,19 @@ export default function App() {
                             </div>
                           ) : (
                             <div
-                              className={`text-3xl sm:text-4xl font-black tabular-nums flex-shrink-0 ${
-                                status === 'live' ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white'
-                              }`}
+                              className={`text-3xl sm:text-4xl font-black tabular-nums flex-shrink-0 ${scoreTextClasses(
+                                tone,
+                                status === 'live'
+                              )}`}
+                              title={
+                                tone === 'win'
+                                  ? 'JSG liegt vorne'
+                                  : tone === 'loss'
+                                  ? 'JSG liegt hinten'
+                                  : tone === 'draw'
+                                  ? 'Unentschieden'
+                                  : undefined
+                              }
                             >
                               {g.goalsHome ?? 0}
                               <span className="text-slate-400 mx-1">:</span>
@@ -3775,15 +3784,9 @@ export default function App() {
                                 ) : (
                                   <div className="text-right">
                                     <div
-                                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-black tabular-nums ${
-                                        match.resultType === 'win'
-                                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300/60'
-                                          : match.resultType === 'draw'
-                                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300/60'
-                                          : match.resultType
-                                          ? 'bg-rose-100/80 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200 border border-rose-300/40'
-                                          : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                                      }`}
+                                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-black tabular-nums ${scorePillClasses(
+                                        match.resultType
+                                      )}`}
                                     >
                                       <span>{match.score}</span>
                                     </div>
