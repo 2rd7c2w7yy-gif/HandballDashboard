@@ -315,6 +315,47 @@ check(
   liveMod.lastEventLabel({ ...synthBaseForLive, lastEventAt: new Date('2026-12-20T16:44:00').getTime() }) === 'Letzte Meldung: 16:44 Uhr' &&
     liveMod.lastEventLabel({ ...synthBaseForLive }) === null
 );
+// --- Spielende-Erkennung: Kennzahlen/Tabellen danach aktualisieren ---
+check(
+  'Spielende: erkannt bei live -> beendet mit Endstand',
+  liveMod.hasFinishedGame(
+    [{ ...synthBaseForLive, live: true, goalsHome: 20, goalsGuest: 18 }],
+    [{ ...synthBaseForLive, live: false, goalsHome: 23, goalsGuest: 21 }]
+  ) === true
+);
+check(
+  'Spielende: nicht erkannt ohne Endstand oder ohne vorheriges live',
+  liveMod.hasFinishedGame(
+    [{ ...synthBaseForLive, live: true }],
+    [{ ...synthBaseForLive, live: false, goalsHome: null, goalsGuest: null }]
+  ) === false &&
+    liveMod.hasFinishedGame(
+      [{ ...synthBaseForLive, live: false, goalsHome: 10, goalsGuest: 8 }],
+      [{ ...synthBaseForLive, live: false, goalsHome: 23, goalsGuest: 21 }]
+    ) === false &&
+    liveMod.hasFinishedGame(
+      [{ ...synthBaseForLive, live: true, goalsHome: 20, goalsGuest: 18 }],
+      [{ ...synthBaseForLive, live: true, goalsHome: 21, goalsGuest: 18 }]
+    ) === false
+);
+check(
+  'Ergebnis-Luecke: Live-Stand kennt Endstand, Snapshot nicht',
+  liveMod.hasResultGap(
+    [{ ...synthBaseForLive, live: false, goalsHome: null, goalsGuest: null }],
+    [{ ...synthBaseForLive, live: false, goalsHome: 23, goalsGuest: 21 }]
+  ) === true
+);
+check(
+  'Ergebnis-Luecke: keine Luecke wenn Snapshot das Ergebnis kennt',
+  liveMod.hasResultGap(
+    [{ ...synthBaseForLive, live: false, goalsHome: 23, goalsGuest: 21 }],
+    [{ ...synthBaseForLive, live: false, goalsHome: 23, goalsGuest: 21 }]
+  ) === false &&
+    liveMod.hasResultGap(
+      [{ ...synthBaseForLive, live: false, goalsHome: null, goalsGuest: null }],
+      [{ ...synthBaseForLive, live: false, goalsHome: null, goalsGuest: null }]
+    ) === false
+);
 check(
   'Live: mit Halbzeitstand -> 2. Halbzeit',
   liveMod.gameMinuteLabel(

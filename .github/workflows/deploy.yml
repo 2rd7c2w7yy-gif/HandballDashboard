@@ -4,9 +4,11 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      # Live-Staende holt die App zur Laufzeit von raw.githubusercontent –
-      # kein Neubuild von GitHub Pages fuer jede Live-Aktualisierung noetig.
+      # Live-Staende UND Live-Liga-Daten (Tabelle/Ergebnisse nach Spielende)
+      # holt die App zur Laufzeit von raw.githubusercontent – kein Neubuild
+      # von GitHub Pages fuer jede Live-Aktualisierung noetig.
       - 'src/data/live.json'
+      - 'src/data/leagues.json'
   workflow_dispatch:
 
 permissions:

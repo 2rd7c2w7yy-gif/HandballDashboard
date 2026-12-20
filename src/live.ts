@@ -326,6 +326,36 @@ export function lastEventLabel(g: TodayGame): string | null {
   return `Letzte Meldung: ${pad(d.getHours())}:${pad(d.getMinutes())} Uhr`;
 }
 
+/**
+ * true, wenn in `next` ein Spiel beendet wurde, das in `prev` noch lief
+ * (Live-Flag weg, Endstand steht). Der Client nutzt das, um nach dem
+ * Abpfiff alle Kennzahlen und Tabellen zu aktualisieren.
+ */
+export function hasFinishedGame(prev: TodayGame[], next: TodayGame[]): boolean {
+  const prevById = new Map(prev.map((g) => [g.id, g]));
+  return next.some((g) => {
+    const p = prevById.get(g.id);
+    return Boolean(p?.live) && !g.live && g.goalsHome !== null && g.goalsGuest !== null;
+  });
+}
+
+/**
+ * true, wenn der Live-Stand ein ENDETES Spiel mit Ergebnis kennt, das der
+ * Snapshot (Baseline) noch nicht enthaelt – z. B. wenn das Spiel endete,
+ * waehrend die Seite geschlossen war. Der Client stoesst dann eine
+ * Aktualisierung aller Kennzahlen und Tabellen an.
+ */
+export function hasResultGap(baseline: TodayGame[], merged: TodayGame[]): boolean {
+  const baseById = new Map(baseline.map((g) => [g.id, g]));
+  return merged.some((g) => {
+    const b = baseById.get(g.id);
+    return (
+      Boolean(b) && !g.live && g.goalsHome !== null && g.goalsGuest !== null &&
+      (b.goalsHome === null || b.goalsGuest === null)
+    );
+  });
+}
+
 // ------------------------------------------------- Nachrichtenticker
 
 export type TickerMessage = {

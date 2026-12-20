@@ -119,6 +119,79 @@ async function fetchLeague(leagueId) {
   return payload;
 }
 
+/** Tabellenzeile der Liga-API (content.score) in die Snapshot-Form bringen. */
+function normalizeStanding(r) {
+  return {
+    rank: num(r.tabScore),
+    teamId: String(r.tabTeamID ?? ''),
+    team: (r.tabTeamname ?? '').trim(),
+    played: num(r.numPlayedGames),
+    won: num(r.numWonGames),
+    draw: num(r.numEqualGames),
+    lost: num(r.numLostGames),
+    goalsFor: num(r.numGoalsShot),
+    goalsAgainst: num(r.numGoalsGot),
+    diff: num(r.numGoalsShot) - num(r.numGoalsGot),
+    ptsPlus: num(r.pointsPlus),
+    ptsMinus: num(r.pointsMinus),
+  };
+}
+
+/** Spiel der Liga-API in die Snapshot-Form (leagues.json) bringen. */
+function normalizeLeagueGame(g) {
+  const played =
+    (g.gHomeGoals ?? '').toString().trim() !== '' && (g.gGuestGoals ?? '').toString().trim() !== '';
+  return {
+    id: String(g.gID ?? ''),
+    no: String(g.gNo ?? ''),
+    date: isoDate(g.gDate),
+    dateShort: (g.gDate ?? '').trim(),
+    weekday: (g.gWDay ?? '').trim(),
+    time: (g.gTime ?? '').trim(),
+    homeId: String(g.gHomeTeamID ?? ''),
+    home: (g.gHomeTeam ?? '').trim(),
+    guestId: String(g.gGuestTeamID ?? ''),
+    guest: (g.gGuestTeam ?? '').trim(),
+    goalsHome: played ? num(g.gHomeGoals) : null,
+    goalsGuest: played ? num(g.gGuestGoals) : null,
+    htHome: played ? num(g.gHomeGoals_1) : null,
+    htGuest: played ? num(g.gGuestGoals_1) : null,
+    live: Boolean(g.live),
+    gym: (g.gGymnasiumName ?? '').trim(),
+    gymStreet: (g.gGymnasiumStreet ?? '').trim(),
+    gymTown: (g.gGymnasiumTown ?? '').trim(),
+    reportId: String(g.sGID ?? ''),
+  };
+}
+
+/**
+ * Tabelle und Spiele einer Liga aus dem API-Payload in den Snapshot
+ * (leagues.json) uebernehmen. Der Client laedt diesen Stand nach Spielende
+ * und rechnet damit alle Kennzahlen, Tabellen und Formwerte neu.
+ * Rueckgabe: true, wenn sich Tabellen-/Spieldaten gegenueber dem Stand im
+ * Snapshot geaendert haben.
+ */
+function updateSnapshotLeague(snap, leagueId, payload) {
+  const score = payload?.content?.score ?? [];
+  const games = [
+    ...gamesOf(payload?.content?.actualGames),
+    ...gamesOf(payload?.content?.futureGames),
+  ].map(normalizeLeagueGame);
+  const league = snap.leagues?.[leagueId];
+  if (!league || (!score.length && !games.length)) return false;
+  const standings = score.map(normalizeStanding);
+  const changed =
+    JSON.stringify(league.standings ?? null) !== JSON.stringify(standings) ||
+    JSON.stringify(league.games ?? null) !== JSON.stringify(games);
+  league.standings = standings;
+  league.games = games.sort(
+    (a, b) => (a.date ?? '').localeCompare(b.date ?? '') || (a.time ?? '').localeCompare(b.time ?? '')
+  );
+  const head = payload?.head ?? {};
+  league.updated = (head.actualized ?? '').toString().trim() || league.updated;
+  return changed;
+}
+
 async function main() {
   const snapshot = JSON.parse(readFileSync(snapshotFile, 'utf8'));
   let previous = null;
@@ -143,6 +216,7 @@ async function main() {
   }
 
   const games = [];
+  let leagueChanged = false;
 
   if (!pending.length) {
     console.log(`Keine JSG-Spiele heute (${today}) – Live-Ticker bleibt leer.`);
@@ -153,6 +227,9 @@ async function main() {
       process.stdout.write(`Liga ${team.leagueId} (${team.name}): ${snapshotGames.length} Spiel(e) heute ... `);
       try {
         const payload = await fetchLeague(team.leagueId);
+        // Tabelle + Ergebnisse dieser Liga in den Snapshot uebernehmen:
+        // Nach Spielende erhaelt der Client darueber aktuelle Kennzahlen.
+        leagueChanged = updateSnapshotLeague(snapshot, team.leagueId, payload) || leagueChanged;
         const fresh = [...gamesOf(payload?.content?.actualGames), ...gamesOf(payload?.content?.futureGames)]
           .map((g) => normalizeLiveGame(g, { ...team, side }, leagueName))
           .filter((g) => g.date === today && (g.home === side || g.guest === side))
@@ -234,7 +311,18 @@ async function main() {
   // 2) Nur schreiben, wenn sich der Stand geändert hat (außer fetchedAt)
   const stateKey = JSON.stringify({ day: today, games });
   const prevState = previous ? JSON.stringify({ day: previous.day, games: previous.games ?? [] }) : null;
-  if (stateKey === prevState) {
+  const liveChanged = stateKey !== prevState;
+
+  // 3) Aktualisierte Liga-Daten (Tabelle/Ergebnisse) nach leagues.json
+  //    schreiben – getrennt vom Live-Stand, damit auch Tabellenbewegungen
+  //    anderer Spiele des Tages an den Client gelangen.
+  if (leagueChanged) {
+    snapshot.fetchedAt = new Date().toISOString();
+    writeFileSync(snapshotFile, JSON.stringify(snapshot) + '\n', 'utf8');
+    console.log(`Liga-Daten aktualisiert: ${snapshotFile}`);
+  }
+
+  if (!liveChanged) {
     console.log('Keine Änderungen am Live-Stand – Datei bleibt unverändert.');
     return;
   }

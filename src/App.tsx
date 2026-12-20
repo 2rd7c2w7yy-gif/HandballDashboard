@@ -96,6 +96,8 @@ import {
   scorePillClasses,
   stampEventTimes,
   lastEventLabel,
+  hasFinishedGame,
+  hasResultGap,
   localDayIso,
   type LiveFile,
   type TickerMessage,
@@ -190,22 +192,53 @@ export default function App() {
     () => shouldPollLive(todayGames, todayIso, new Date(nowTick)),
     [todayGames, todayIso, nowTick]
   );
+  // Nach Spielende: alle Kennzahlen, Tabellen & Co. aktualisieren. Die frischen
+  // Liga-Daten (Tabelle + Ergebnisse) schreibt der Live-Workflow (alle 10 Min)
+  // nach leagues.json auf GitHub; hier wird der neue Stand wiederholt geholt,
+  // bis er verfuegbar ist, und mit dataVersion neu durchgerechnet.
+  const finishRefreshRef = React.useRef(0);
+  const refreshAfterFinish = React.useCallback(async () => {
+    const nowMs = Date.now();
+    if (finishRefreshRef.current && nowMs - finishRefreshRef.current < 20 * 60_000) return;
+    finishRefreshRef.current = nowMs;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      if (attempt > 0) await new Promise((res) => setTimeout(res, 3 * 60_000));
+      const remote = await fetchRemoteSnapshot();
+      if (remote && applyLiveSnapshot(remote.data)) {
+        saveLocalSnapshot(remote);
+        setDataVersion((v) => v + 1);
+        setLastSyncTime(`${formatFetchedAt(remote.fetchedAt)} (Live-Update)`);
+        setSyncNote(`Ergebnis übernommen – Kennzahlen und Tabellen aktualisiert (Stand ${formatFetchedAt(remote.fetchedAt)}).`);
+        return;
+      }
+    }
+    setSyncNote('Ergebnis konnte noch nicht übernommen werden – der tägliche Datenabgleich zieht die Kennzahlen nach.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (!pollWindowOpen) return;
     let cancelled = false;
     const poll = async () => {
+      const prevGames = Object.values(prevGamesRef.current);
       const direct = await refreshTodayGames(baselineToday, todayIso);
       if (cancelled) return;
       if (direct) {
         // Beobachtete Ereignis-Zeitstempel pflegen: Anpfiff (live-Uebergang)
         // und letzte gemeldete Aenderung (Tor/Halbzeit) gegen den bisherigen
         // Stand - die Spielminute orientiert sich daran statt nur am Termin.
-        const stamped = stampEventTimes(Object.values(prevGamesRef.current), direct, Date.now());
+        const stamped = stampEventTimes(prevGames, direct, Date.now());
+        // Spielende erkannt -> Kennzahlen, Tabelle & Co. aktualisieren
+        if (hasFinishedGame(prevGames, direct)) void refreshAfterFinish();
         setLiveFile({ day: todayIso, fetchedAt: new Date().toISOString(), games: stamped });
         return;
       }
       const fallback = await fetchRemoteLive();
-      if (!cancelled && fallback) setLiveFile(fallback);
+      if (cancelled) return;
+      if (fallback) {
+        if (hasFinishedGame(prevGames, fallback.games)) void refreshAfterFinish();
+        setLiveFile(fallback);
+      }
     };
     pollLiveRef.current = poll;
     poll();
@@ -216,6 +249,14 @@ export default function App() {
       pollLiveRef.current = async () => {};
     };
   }, [pollWindowOpen, todayIso, baselineToday]);
+
+  // Beim Laden pruefen: endete heute ein Spiel, waehrend die Seite zu war,
+  // dessen Ergebnis der Snapshot noch nicht kennt? Dann Kennzahlen/Tabellen
+  // aktualisieren (gleiche Kette wie nach beobachtetem Spielende).
+  useEffect(() => {
+    if (hasResultGap(baselineToday, todayGames)) void refreshAfterFinish();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Live-Tab geoeffnet oder Browser-Tab wiedersichtbar: SOFORT aktualisieren
   useEffect(() => {
