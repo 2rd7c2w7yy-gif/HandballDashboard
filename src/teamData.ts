@@ -875,6 +875,17 @@ export type TodayGame = {
   live: boolean;
   /** Offizielle Spielbericht-ID (handball4all, sGID) – '0' solange kein Bericht vorliegt. */
   reportId: string;
+  /**
+   * Epochen-ms des beobachteten Anpfiffs (Übergang nicht-live -> live).
+   * Genauer als der geplante Termin, da Spiele oft verspätet beginnen.
+   * Null, solange der Übergang nicht beobachtet wurde.
+   */
+  liveSince?: number | null;
+  /**
+   * Epochen-ms der zuletzt beobachteten Änderung (Tor, Halbzeitstand,
+   * Spielende). Null, solange noch keine Änderung beobachtet wurde.
+   */
+  lastEventAt?: number | null;
 };
 
 /** Alle eigenen Spiele aller JSG-Mannschaften am Datum `dayIso` (YYYY-MM-DD). */
@@ -907,6 +918,8 @@ export function buildTodayGames(dayIso: string): TodayGame[] {
         htGuest: g.live || g.reportId !== '0' ? g.htGuest : null,
         live: g.live,
         reportId: g.reportId ?? '0',
+        liveSince: null,
+        lastEventAt: null,
       });
     }
   }

@@ -232,14 +232,88 @@ check(
 check(
   'Live: Spielminute zur Halbzeitpause-Uebergangsphase bleibt 1. Halbzeit bis HT-Stand',
   liveMod.gameMinuteLabel(
-    { ...synthBaseForLive, time: '10:00', live: true, htHome: null, htGuest: null },
+    { ...synthBaseForLive, teamKey: 'd1', time: '10:00', live: true, htHome: null, htGuest: null },
     gameDayForLive,
     new Date(minStartForLive + 55 * 60_000)
   ) === '56. Minute'
 );
 check(
   'Live: ab 60 Minuten -> 60+ Minuten',
-  liveMod.gameMinuteLabel({ ...synthBaseForLive, time: '10:00', live: true, htHome: null, htGuest: null }, gameDayForLive, new Date(minStartForLive + 63 * 60_000)) === '60+ Minuten'
+  liveMod.gameMinuteLabel({ ...synthBaseForLive, teamKey: 'd1', time: '10:00', live: true, htHome: null, htGuest: null }, gameDayForLive, new Date(minStartForLive + 63 * 60_000)) === '60+ Minuten'
+);
+// --- Spielminute: Maximaldauer je Altersstufe + Anker am beobachteten Anpfiff ---
+check(
+  'Minute: Maximaldauer je Altersstufe (C 40, B 50, A/Damen/Herren 60)',
+  liveMod.maxPlayingMinutes('wC') === 40 && liveMod.maxPlayingMinutes('mC') === 40 &&
+    liveMod.maxPlayingMinutes('wB') === 50 && liveMod.maxPlayingMinutes('mB') === 50 &&
+    liveMod.maxPlayingMinutes('wA') === 60 && liveMod.maxPlayingMinutes('d1') === 60 &&
+    liveMod.maxPlayingMinutes('d2') === 60 && liveMod.maxPlayingMinutes('h1') === 60 &&
+    liveMod.maxPlayingMinutes('h2') === 60
+);
+check(
+  'Minute: B-Jugend zeigt 50+ Minuten statt 60+',
+  liveMod.gameMinuteLabel(
+    { ...synthBaseForLive, teamKey: 'wB', time: '10:00', live: true, htHome: null, htGuest: null },
+    gameDayForLive,
+    new Date(minStartForLive + 55 * 60_000)
+  ) === '50+ Minuten'
+);
+check(
+  'Minute: C-Jugend zeigt 40+ Minuten',
+  liveMod.gameMinuteLabel(
+    { ...synthBaseForLive, teamKey: 'mC', time: '10:00', live: true, htHome: null, htGuest: null },
+    gameDayForLive,
+    new Date(minStartForLive + 45 * 60_000)
+  ) === '40+ Minuten'
+);
+check(
+  'Minute: B-Jugend vor Maximaldauer normale Minutenanzeige',
+  liveMod.gameMinuteLabel(
+    { ...synthBaseForLive, teamKey: 'wB', time: '10:00', live: true, htHome: null, htGuest: null },
+    gameDayForLive,
+    new Date(minStartForLive + 23 * 60_000)
+  ) === '24. Minute'
+);
+const lateKickoffMs = minStartForLive + 10 * 60_000; // tatsaechlicher Anpfiff 10 Min. nach Termin
+check(
+  'Minute: Anker ist der beobachtete Anpfiff (liveSince) statt Termin',
+  liveMod.gameMinuteLabel(
+    { ...synthBaseForLive, time: '10:00', live: true, htHome: null, htGuest: null, liveSince: lateKickoffMs },
+    gameDayForLive,
+    new Date(lateKickoffMs + 23 * 60_000)
+  ) === '24. Minute'
+);
+check(
+  'Minute: liveSince-Anker begrenzt Anzeige trotz verspaetetem Termin',
+  liveMod.gameMinuteLabel(
+    { ...synthBaseForLive, teamKey: 'd1', time: '10:00', live: true, htHome: null, htGuest: null, liveSince: lateKickoffMs },
+    gameDayForLive,
+    new Date(minStartForLive + 63 * 60_000) // 53 Min nach echtem Anpfiff
+  ) === '54. Minute'
+);
+// --- Ereignis-Stempel: liveSince/lastEventAt ---
+const stampT0 = 1_700_000_000_000;
+const stampT1 = stampT0 + 60_000;
+const stampPrevGame = { ...synthBaseForLive, goalsHome: 10, goalsGuest: 8, live: false, liveSince: null, lastEventAt: null };
+const stampedLive = liveMod.stampEventTimes([stampPrevGame], [{ ...synthBaseForLive, goalsHome: 10, goalsGuest: 8, live: true }], stampT0);
+check(
+  'Stempel: live-Uebergang setzt liveSince und lastEventAt',
+  stampedLive[0].liveSince === stampT0 && stampedLive[0].lastEventAt === stampT0
+);
+const stampedGoal = liveMod.stampEventTimes(stampedLive, [{ ...synthBaseForLive, goalsHome: 11, goalsGuest: 8, live: true }], stampT1);
+check(
+  'Stempel: Tor-Aenderung aktualisiert lastEventAt, liveSince bleibt',
+  stampedGoal[0].liveSince === stampT0 && stampedGoal[0].lastEventAt === stampT1
+);
+const stampedIdle = liveMod.stampEventTimes(stampedGoal, [{ ...synthBaseForLive, goalsHome: 11, goalsGuest: 8, live: true }], stampT1 + 60_000);
+check(
+  'Stempel: ohne Aenderung keine neuen Stempel',
+  stampedIdle[0].liveSince === stampT0 && stampedIdle[0].lastEventAt === stampT1
+);
+check(
+  'Stempel: lastEventLabel formatiert HH:MM Uhr',
+  liveMod.lastEventLabel({ ...synthBaseForLive, lastEventAt: new Date('2026-12-20T16:44:00').getTime() }) === 'Letzte Meldung: 16:44 Uhr' &&
+    liveMod.lastEventLabel({ ...synthBaseForLive }) === null
 );
 check(
   'Live: mit Halbzeitstand -> 2. Halbzeit',

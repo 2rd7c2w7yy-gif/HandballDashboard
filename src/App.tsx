@@ -94,6 +94,8 @@ import {
   jsgScoreTone,
   scoreTextClasses,
   scorePillClasses,
+  stampEventTimes,
+  lastEventLabel,
   localDayIso,
   type LiveFile,
   type TickerMessage,
@@ -195,7 +197,11 @@ export default function App() {
       const direct = await refreshTodayGames(baselineToday, todayIso);
       if (cancelled) return;
       if (direct) {
-        setLiveFile({ day: todayIso, fetchedAt: new Date().toISOString(), games: direct });
+        // Beobachtete Ereignis-Zeitstempel pflegen: Anpfiff (live-Uebergang)
+        // und letzte gemeldete Aenderung (Tor/Halbzeit) gegen den bisherigen
+        // Stand - die Spielminute orientiert sich daran statt nur am Termin.
+        const stamped = stampEventTimes(Object.values(prevGamesRef.current), direct, Date.now());
+        setLiveFile({ day: todayIso, fetchedAt: new Date().toISOString(), games: stamped });
         return;
       }
       const fallback = await fetchRemoteLive();
@@ -2257,7 +2263,10 @@ export default function App() {
                             <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{g.league}</span>
                           </div>
                           {status === 'live' ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-black uppercase animate-pulse whitespace-nowrap">
+                            <span
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-black uppercase animate-pulse whitespace-nowrap"
+                              title={lastEventLabel(g) ?? undefined}
+                            >
                               <span className="w-1.5 h-1.5 bg-white rounded-full" />
                               Live{gameMinuteLabel(g, todayIso, new Date(nowTick)) ? ` · ${gameMinuteLabel(g, todayIso, new Date(nowTick))}` : ''}
                             </span>
@@ -2341,6 +2350,13 @@ export default function App() {
                         {status !== 'upcoming' && (g.htHome !== null || g.htGuest !== null) && (
                           <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-1.5">
                             Halbzeitstand: {g.htHome ?? 0}:{g.htGuest ?? 0}
+                          </div>
+                        )}
+
+                        {/* Zeitpunkt der zuletzt gemeldeten Änderung (Anker der Spielminute) */}
+                        {status === 'live' && lastEventLabel(g) && (
+                          <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mt-0.5">
+                            {lastEventLabel(g)}
                           </div>
                         )}
 

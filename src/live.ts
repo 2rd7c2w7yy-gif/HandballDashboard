@@ -251,23 +251,79 @@ export async function refreshTodayGames(baseline: TodayGame[], dayIso: string): 
 // ------------------------------------------------- Spielminute
 
 /**
+ * Maximale reine Spielzeit je Altersstufe in Minuten (DHB-Jugendspielordnung):
+ * - C-Jugend: 2 × 20 Minuten
+ * - B-Jugend: 2 × 25 Minuten
+ * - A-Jugend, Damen, Herren: 2 × 30 Minuten
+ */
+export function maxPlayingMinutes(teamKey: string): number {
+  if (teamKey === 'wB' || teamKey === 'mB') return 50;
+  if (teamKey === 'wC' || teamKey === 'mC') return 40;
+  return 60;
+}
+
+/** Sichterheitsvergleich: Hat sich der spielrelevante Zustand geändert? */
+const gameFingerprint = (g: TodayGame) =>
+  JSON.stringify([g.goalsHome, g.goalsGuest, g.htHome, g.htGuest, g.live]);
+
+/**
+ * Beobachtete Ereignis-Zeitstempel pflegen (Aufruf bei jeder Aktualisierung,
+ * im Client alle 60 s, im Live-Workflow alle 10 min):
+ * - liveSince: Übergang nicht-live -> live = beobachteter Anpfiff
+ * - lastEventAt: zuletzt beobachtete Änderung (Tor, Halbzeit, Spielende)
+ * Bestehende Stempel bleiben erhalten; unveränderte Spiele werden nicht neu
+ * gestempelt.
+ */
+export function stampEventTimes(prev: TodayGame[], next: TodayGame[], nowMs: number): TodayGame[] {
+  const prevById = new Map(prev.map((g) => [g.id, g]));
+  return next.map((g) => {
+    const p = prevById.get(g.id);
+    if (!p) return g;
+    // Bestehende Stempel (z. B. aus live.json oder frueheren Beobachtungen)
+    // uebernehmen, falls der frische Stand keine mitbringt.
+    let liveSince = g.liveSince ?? p.liveSince ?? null;
+    let lastEventAt = g.lastEventAt ?? p.lastEventAt ?? null;
+    if (g.live && !p.live) liveSince = nowMs;
+    if (gameFingerprint(p) !== gameFingerprint(g)) lastEventAt = nowMs;
+    if (liveSince === (g.liveSince ?? null) && lastEventAt === (g.lastEventAt ?? null)) return g;
+    return { ...g, liveSince, lastEventAt };
+  });
+}
+
+/**
  * Spielminute für die Live-Anzeige (nur solange die API das Spiel als
  * "live" meldet):
+ * - Anker ist der BEOBACHTETE Anpfiff (liveSince), falls der Übergang auf
+ *   live mitverfolgt wurde; sonst der geplante Termin (Fallback).
  * - 1. Halbzeit (noch kein Halbzeitstand): "N. Minute" ab Anpfiff
- * - 2. Halbzeit (Halbzeitstand steht): "2. Halbzeit" (Beginn der zweiten
- *   Hälfte hängt von der Länge der Pause ab und wird nicht spekulativ berechnet)
- * - ab 60 Minuten: "60+ Minuten"
+ * - 2. Halbzeit (Halbzeitstand steht): "2. Halbzeit"
+ * - Ab der maximalen Spielzeit der Altersstufe (B/C-Jugend kürzer):
+ *   "40+/50+/60+ Minuten" statt überlaufender Minuten
  */
 export function gameMinuteLabel(g: TodayGame, dayIso: string, now: Date): string | null {
   if (!g.live) return null;
-  const iso = isoDateTime(dayIso, g.time);
-  const start = iso ? new Date(iso).getTime() : Number.NaN;
-  if (!Number.isFinite(start)) return null;
-  const elapsed = Math.floor((now.getTime() - start) / 60_000);
+  const scheduledIso = isoDateTime(dayIso, g.time);
+  const scheduledMs = scheduledIso ? new Date(scheduledIso).getTime() : Number.NaN;
+  const anchor = g.liveSince ?? scheduledMs;
+  if (!Number.isFinite(anchor)) return null;
+  const elapsed = Math.floor((now.getTime() - anchor) / 60_000);
   if (elapsed < 0) return null;
   if (g.htHome !== null || g.htGuest !== null) return '2. Halbzeit';
-  if (elapsed >= 60) return '60+ Minuten';
+  const maxMin = maxPlayingMinutes(g.teamKey);
+  if (elapsed >= maxMin) return `${maxMin}+ Minuten`;
   return `${elapsed + 1}. Minute`;
+}
+
+/**
+ * "Letzte Meldung: HH:MM Uhr" – Zeitpunkt der zuletzt beobachteten Änderung
+ * (z. B. Tor oder Halbzeit), gerundet auf die Minute. Null ohne Beobachtung.
+ */
+export function lastEventLabel(g: TodayGame): string | null {
+  if (!g.lastEventAt) return null;
+  const d = new Date(g.lastEventAt);
+  if (Number.isNaN(d.getTime())) return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `Letzte Meldung: ${pad(d.getHours())}:${pad(d.getMinutes())} Uhr`;
 }
 
 // ------------------------------------------------- Nachrichtenticker

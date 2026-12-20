@@ -215,6 +215,22 @@ async function main() {
 
   games.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? '') || a.teamKey.localeCompare(b.teamKey));
 
+  // Ereignis-Zeitstempel pflegen: Anpfiff (live-Uebergang) und zuletzt
+  // gemeldete Aenderung (Tor/Halbzeit) gegen den vorherigen Stand. Bestehende
+  // Stempel bleiben erhalten, damit ein Seitenreload den Anker behaelt.
+  const prevGames = previous?.day === today ? (previous.games ?? []) : [];
+  const prevById = new Map(prevGames.map((g) => [g.id, g]));
+  const nowMs = Date.now();
+  const fingerprint = (g) => JSON.stringify([g.goalsHome, g.goalsGuest, g.htHome, g.htGuest, g.live]);
+  for (const g of games) {
+    const p = prevById.get(g.id);
+    g.liveSince = p?.liveSince ?? null;
+    g.lastEventAt = p?.lastEventAt ?? null;
+    if (!p) continue;
+    if (g.live && !p.live) g.liveSince = nowMs;
+    if (fingerprint(p) !== fingerprint(g)) g.lastEventAt = nowMs;
+  }
+
   // 2) Nur schreiben, wenn sich der Stand geändert hat (außer fetchedAt)
   const stateKey = JSON.stringify({ day: today, games });
   const prevState = previous ? JSON.stringify({ day: previous.day, games: previous.games ?? [] }) : null;
